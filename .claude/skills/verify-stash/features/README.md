@@ -1,0 +1,43 @@
+# Stash verification map
+
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 0 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
+
+## Baseline preconditions
+
+- `npm install` has run and Playwright's WebKit and Chromium are installed.
+- An instance started by this harness: `npm run verify -s -- launch` (preview mode, `http://localhost:4199/stash-budget/`).
+- `npm run verify -s -- doctor` prints `HEALTHY` and `"stale": false`.
+- Every journey starts with empty storage (a fresh browser context). There is no seed data and no login.
+- Never drive an instance this harness did not start.
+
+## Driving conventions
+
+- Run journeys with `npm run verify -s -- run .claude/skills/verify-stash/journeys/<feature>.mjs`.
+- Default to WebKit as an iPhone 15. Use `--browser chromium` only to compare, and say so.
+- Prefer ARIA roles and accessible names (`getByRole`, `getByLabel`), using the app's exact lowercase labels.
+- Treat commands as literal; keep quoted names unchanged.
+
+## Proof and skip reporting
+
+- Capture the user action and the resulting state, not only the final screen.
+- UI proof is a screenshot plus an ARIA snapshot from the same run.
+- Saved-data proof includes a reload that shows the value again.
+- Name the feature ID, entry point and evidence folder with every claim.
+- Report an unreachable path with the attempted command and the unmet precondition. Never report a skipped entry point as verified through a different one.
+
+## Feature entry contract
+
+Each feature file starts with an H1 title and one paragraph describing the user-visible behavior, then exactly four H2 sections in this order:
+
+1. `Sub-features`: short IDs, one line each.
+2. `How to get to it (user POV)`: every user entry point.
+3. `Driving it with verify-stash`: starts with `Preconditions:`, then labeled bullets pairing each user action with the exact command or journey step and the observable result.
+4. `Gotchas`: traps that can waste or invalidate a run.
+
+Keep implementation details out. Name only user paths, stable handles, required state, commands and observable proof.
+
+## Features
+
+- [Home screen](./home.md) covers opening the app on a phone-sized screen.
+- [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.
+- [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.
