@@ -27,6 +27,9 @@ export const KIND_COPY: {
 }
 
 /** A tile's element id, so focus can land on a tile that did not exist when its sheet opened. */
+/** The arrange button: where focus lands once an archived envelope's tile is gone. */
+export const ARRANGE_ID = 'arrange-envelopes'
+
 export const tileId = (id: EnvelopeId) => `tile-${id}`
 
 export const blankSeed = (kind: EnvelopeKind): EnvelopeSeed => ({ kind, emoji: KIND_COPY[kind].emoji, name: '' })

@@ -12,6 +12,8 @@ export type Sheet =
   | { readonly kind: 'envelope'; readonly id: EnvelopeId }
   /** The one envelope form, creating from a starting point or editing. */
   | { readonly kind: 'envelope-form'; readonly start: FormStart }
+  /** Order each group and bring archived envelopes back. */
+  | { readonly kind: 'arrange' }
 
 export type SheetKind = Sheet['kind']
 

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { BudgetGate } from './budget/BudgetGate.tsx'
 import { EnvelopeFormSheet } from './envelopes/EnvelopeFormSheet.tsx'
+import { ArrangeSheet } from './envelopes/ArrangeSheet.tsx'
 import { EnvelopeSheet } from './envelopes/EnvelopeSheet.tsx'
 import { EnvelopesScreen } from './envelopes/EnvelopesScreen.tsx'
 import { EmptyState } from './screens/EmptyState.tsx'
@@ -29,6 +30,7 @@ const SHEETS: SheetRegistry = {
   settings: placeholder('settings', '⚙️', "for now stash follows your phone's light or dark setting. palettes, currency and backups come later."),
   envelope: EnvelopeSheet,
   'envelope-form': EnvelopeFormSheet,
+  arrange: ArrangeSheet,
 }
 
 export default function App() {

@@ -2,12 +2,14 @@ import { useId } from 'react'
 import type { EnvelopeGroup } from '../budget/derive.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { AddTile, EnvelopeTile, GhostTile } from './EnvelopeTile.tsx'
-import { KIND_COPY, unusedTemplates } from './kinds.ts'
+import { useSheets } from '../shell/sheets.ts'
+import { ARRANGE_ID, KIND_COPY, unusedTemplates } from './kinds.ts'
 import styles from './Envelopes.module.css'
 
 /** The home screen: all three groups always, so no kind is ever a dead end. */
 export function EnvelopesScreen() {
   const budget = useBudget()
+  const { open } = useSheets()
   const started = budget.groups.some((g) => g.envelopes.length > 0) || budget.archived.length > 0
   return (
     <div className={styles.screen}>
@@ -20,6 +22,12 @@ export function EnvelopesScreen() {
       {budget.groups.map((group) => (
         <Group key={group.kind} group={group} />
       ))}
+      {started && (
+        <button type="button" id={ARRANGE_ID} className={styles.arrange} aria-haspopup="dialog" onClick={() => open({ kind: 'arrange' })}>
+          arrange envelopes
+          {budget.archived.length > 0 && <span className={styles.arrangeCount}> · {budget.archived.length} archived</span>}
+        </button>
+      )}
     </div>
   )
 }

@@ -311,3 +311,93 @@ select.input {
 .primary[aria-disabled='true'] {
   opacity: 0.6;
 }
+
+.secondary[aria-disabled='true'] {
+  color: var(--muted);
+}
+
+.actionNote {
+  margin: -2px 4px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.arrangeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.arrangeRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 14px;
+}
+
+.arrangeRow + .arrangeRow {
+  border-block-start: 1px solid var(--line);
+}
+
+.arrangeEmoji {
+  margin-inline-end: 8px;
+  font-size: 1.375rem;
+}
+
+.arrangeName {
+  display: grid;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrangeKind {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.moveButton {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+}
+
+.moveButton:active {
+  background: var(--accent-soft);
+}
+
+.moveButton[aria-disabled='true'] {
+  color: var(--line);
+}
+
+.bringBack {
+  grid-column: span 2;
+  min-block-size: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-weight: 600;
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

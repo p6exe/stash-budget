@@ -1,13 +1,17 @@
 // Tapping a tile opens this: the envelope's own sheet, with what exists today (balance, status,
-// this month, settings, edit). Later phases add stuff, expense, move and history to it, so a tap
+// this month, settings, edit, archive). Later phases add stuff, expense, move and history to it, so a tap
 // never changes meaning.
-import type { ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { EnvelopeView } from '../budget/derive.ts'
+import { newMovementId } from '../budget/model.ts'
+import { RecordError, store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets, type SheetProps } from '../shell/sheets.ts'
 import { Bar } from './EnvelopeTile.tsx'
+import { ARRANGE_ID } from './kinds.ts'
+import { rejectionMessage } from './messages.ts'
 import { ordinal, present, shortDate } from './present.ts'
 import styles from './Sheets.module.css'
 
@@ -54,8 +58,47 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
         <button type="button" className={styles.secondary} onClick={() => open({ kind: 'envelope-form', start: { mode: 'edit', id: envelope.id } })}>
           edit
         </button>
+        {!envelope.archived && <Archive view={view} close={close} />}
       </div>
     </SheetDialog>
+  )
+}
+
+/** No confirm step: archiving loses nothing, and arrange envelopes brings it back. */
+function Archive({ view, close }: { view: EnvelopeView; close: (focusId?: string) => void }) {
+  const budget = useBudget()
+  // One id for this sheet's life, so a retry after a lost reply never returns the money twice.
+  const [returnId] = useState(newMovementId)
+  const [failure, setFailure] = useState<string | null>(null)
+  const noteId = useId()
+  const plan = budget.archivePlan(view.envelope.id)
+  const archive = async () => {
+    if (!plan.ok) return
+    setFailure(null)
+    try {
+      await store.archiveEnvelope(view.envelope.id, budget.today, returnId)
+      close(ARRANGE_ID)
+    } catch (error) {
+      setFailure(error instanceof RecordError ? rejectionMessage(error.rejection, budget) : "that didn't save. try again")
+    }
+  }
+  const note = plan.ok
+    ? `hides it from your envelopes. its history still counts.${plan.returns > 0 ? ` its ${budget.format(plan.returns)} goes back to ready to stuff.` : ''}`
+    : rejectionMessage(plan.rejection, budget)
+  return (
+    <>
+      <button type="button" className={styles.secondary} aria-disabled={!plan.ok} aria-describedby={noteId} onClick={() => void archive()}>
+        archive
+      </button>
+      <p id={noteId} className={styles.actionNote}>
+        {note}
+      </p>
+      {failure && (
+        <p className={styles.failure} role="alert">
+          {failure}
+        </p>
+      )}
+    </>
   )
 }
 
