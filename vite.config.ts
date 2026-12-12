@@ -18,6 +18,21 @@ function theme(): Plugin {
   }
 }
 
+// main.tsx loads the dev seed behind import.meta.env.DEV; this proves the build dropped it.
+function noDevSeed(): Plugin {
+  return {
+    name: 'stash-no-dev-seed',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue
+        const leaked = chunk.moduleIds.filter((id) => /[\\/]src[\\/]budget[\\/](seed|dev)\.ts$/.test(id))
+        if (leaked.length > 0) this.error(`dev seed code reached ${chunk.fileName}: ${leaked.join(', ')}`)
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // GitHub Pages serves the app at https://p6exe.github.io/stash-budget/
@@ -25,6 +40,7 @@ export default defineConfig({
   plugins: [
     react(),
     theme(),
+    noDevSeed(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icon.svg'],
