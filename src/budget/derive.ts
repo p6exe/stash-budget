@@ -15,6 +15,7 @@ import {
   type EnvelopeKind,
   type FixedEnvelope,
   type Movement,
+  type Rejection,
   type SavingsEnvelope,
   type Settings,
   type VariableEnvelope,
@@ -39,6 +40,10 @@ export type Budget = {
   readonly spentSinceLastStuff: SpentSinceStuff | null
   /** One group per kind, in ENVELOPE_KINDS order, archived envelopes left out. */
   readonly groups: readonly EnvelopeGroup[]
+  /** Archived envelopes by name. */
+  readonly archived: readonly EnvelopeView[]
+  /** Whether `id` can be archived today and what it sends back to ready to stuff. store.archiveEnvelope obeys it. */
+  archivePlan(id: EnvelopeId): ArchivePlan
   /** Archived envelopes resolve too, for old movements that name them. */
   envelope(id: EnvelopeId): EnvelopeView | undefined
   /** An envelope's numbers for any month: past, current (as of today) or future (projected carry). */
@@ -47,6 +52,9 @@ export type Budget = {
   /** Spend-free days in a row, ending yesterday. */
   readonly spendFreeStreak: number
 }
+
+/** Archiving again is ok and returns nothing. */
+export type ArchivePlan = { readonly ok: true; readonly returns: Cents } | { readonly ok: false; readonly rejection: Rejection }
 
 export type ReadyToStuff = {
   /** Can be negative: stuffing more than came in shows red rather than being refused. */
@@ -253,6 +261,21 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     return { kind, total: sum(members.map((v) => v.balance)), envelopes: members }
   })
 
+  const archived = envelopes
+    .filter((e) => e.archived)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((e) => views.get(e.id)!)
+
+  const archivePlan = (id: EnvelopeId): ArchivePlan => {
+    const view = views.get(id)
+    if (!view) return { ok: false, rejection: { reason: 'unknown-envelope', id } }
+    if (view.envelope.archived) return { ok: true, returns: ZERO }
+    if (view.balance < 0) return { ok: false, rejection: { reason: 'archive-overspent', id, balance: view.balance } }
+    const count = scheduled.filter((m) => Object.values(flowOf(m)).includes(id)).length
+    if (count > 0) return { ok: false, rejection: { reason: 'archive-scheduled', id, count } }
+    return { ok: true, returns: positivePart(view.balance) }
+  }
+
   const positiveTotal = (kind: EnvelopeKind) => sum(groups.find((g) => g.kind === kind)!.envelopes.map((v) => positivePart(v.balance)))
   const lastStuff = posted.findLastIndex((m) => m.kind === 'stuff')
   let spentSinceLastStuff: SpentSinceStuff | null = null
@@ -322,6 +345,8 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     },
     spentSinceLastStuff,
     groups,
+    archived,
+    archivePlan,
     envelope: (id) => views.get(id),
     envelopeMonth,
     month,

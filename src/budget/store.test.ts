@@ -3,6 +3,7 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StashDb } from './db.ts'
 import { createStore, RecordError, type Backup, type BudgetLoad } from './store.ts'
+import { deriveBudget } from './derive.ts'
 import type { LocalDate } from './dates.ts'
 import { toAmount, toCents, type Amount } from './money.ts'
 import {
@@ -197,6 +198,91 @@ describe('saveEnvelope', () => {
     await withEnvelopes()
     expect(await rejection(store.saveEnvelope({ ...groceries, id: newEnvelopeId(), name: '   ' }, TODAY))).toEqual({ reason: 'blank-name' })
     expect(await rejection(store.saveEnvelope({ ...rent, id: groceries.id }, TODAY))).toEqual({ reason: 'kind-change' })
+  })
+})
+
+describe('moveEnvelope', () => {
+  const variable = (name: string): EnvelopeDraft => ({ id: newEnvelopeId(), kind: 'variable', name, emoji: '✉️', monthlyTarget: null })
+  const activeNames = async () =>
+    (await store.load()).envelopes
+      .filter((e) => e.kind === 'variable' && !e.archived)
+      .sort((a, b) => a.order - b.order)
+      .map((e) => e.name)
+
+  it('puts an envelope at an absolute position among its kind, so repeating it moves once', async () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(variable)
+    for (const draft of [a, b, c, rent]) await store.saveEnvelope(draft, TODAY)
+    await store.moveEnvelope(c.id, 0)
+    await store.moveEnvelope(c.id, 0)
+    expect(await activeNames()).toEqual(['c', 'a', 'b'])
+    await store.moveEnvelope(c.id, 99)
+    expect(await activeNames()).toEqual(['a', 'b', 'c'])
+    await store.moveEnvelope(b.id, -3)
+    expect(await activeNames()).toEqual(['b', 'a', 'c'])
+    expect((await store.load()).envelopes.find((e) => e.id === rent.id)?.order).toBe(0)
+  })
+
+  it('ignores archived siblings and refuses an archived or unknown envelope', async () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(variable)
+    for (const draft of [a, b, c]) await store.saveEnvelope(draft, TODAY)
+    await store.archiveEnvelope(a.id, TODAY, newMovementId())
+    await store.moveEnvelope(c.id, 0)
+    expect(await activeNames()).toEqual(['c', 'b'])
+    expect(await rejection(store.moveEnvelope(a.id, 0))).toEqual({ reason: 'archived-envelope', id: a.id })
+    const ghost = newEnvelopeId()
+    expect(await rejection(store.moveEnvelope(ghost, 0))).toEqual({ reason: 'unknown-envelope', id: ghost })
+  })
+})
+
+describe('archiveEnvelope and bringBackEnvelope', () => {
+  it('hides the envelope and sends its balance back to ready to stuff once, however often it runs', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(10000), stuff(groceries, 4210))
+    const returnId = newMovementId()
+    await store.archiveEnvelope(groceries.id, TODAY, returnId)
+    await store.archiveEnvelope(groceries.id, TODAY, returnId)
+    await store.archiveEnvelope(groceries.id, TODAY, newMovementId())
+    const snapshot = await store.load()
+    expect(snapshot.envelopes.find((e) => e.id === groceries.id)?.archived).toBe(true)
+    expect(snapshot.movements.filter((m) => m.kind === 'move')).toEqual([
+      { kind: 'move', id: returnId, from: groceries.id, to: READY, amount: 4210, date: TODAY, note: 'archived', recordedAt: NOW },
+    ])
+    const b = deriveBudget(snapshot, TODAY)
+    expect(b.ready.amount).toBe(10000)
+    expect(b.groups[0].envelopes).toEqual([])
+  })
+
+  it('writes nothing for an envelope with nothing in it except the archived flag', async () => {
+    await withEnvelopes()
+    await store.archiveEnvelope(rent.id, TODAY, newMovementId())
+    const snapshot = await store.load()
+    expect(snapshot.movements).toEqual([])
+    expect(snapshot.envelopes.find((e) => e.id === rent.id)?.archived).toBe(true)
+  })
+
+  it('refuses an overspent envelope and leaves everything as it was', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(10000), stuff(groceries, 100), expense(groceries, 300))
+    const before = await store.load()
+    expect(await rejection(store.archiveEnvelope(groceries.id, TODAY, newMovementId()))).toEqual({ reason: 'archive-overspent', id: groceries.id, balance: -200 })
+    expect(await store.load()).toEqual(before)
+  })
+
+  it('brings an envelope back last in its kind, without the money it returned', async () => {
+    const fun: EnvelopeDraft = { id: newEnvelopeId(), kind: 'variable', name: 'fun money', emoji: '🎉', monthlyTarget: null }
+    await withEnvelopes()
+    await store.saveEnvelope(fun, TODAY)
+    await store.record(TODAY, income(10000), stuff(groceries, 4210))
+    await store.archiveEnvelope(groceries.id, TODAY, newMovementId())
+    await store.bringBackEnvelope(groceries.id)
+    await store.bringBackEnvelope(groceries.id)
+    const b = deriveBudget(await store.load(), TODAY)
+    expect(b.groups[0].envelopes.map((v) => [v.envelope.name, v.balance])).toEqual([
+      ['fun money', 0],
+      ['groceries', 0],
+    ])
+    expect(b.ready.amount).toBe(10000)
+    expect(b.archived).toEqual([])
   })
 })
 

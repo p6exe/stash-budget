@@ -3,8 +3,11 @@ import {
   CURRENCIES,
   KEYPAD_MAX,
   ZERO,
+  currencySymbol,
   divideUp,
   formatMoney,
+  formatMoneyInput,
+  parseMoneyInput,
   pressBackspace,
   pressDigit,
   toAmount,
@@ -82,5 +85,62 @@ describe('formatMoney', () => {
     const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
     expect(digits.maximumFractionDigits).toBe(2)
     expect(digits.minimumFractionDigits).toBe(2)
+  })
+})
+
+describe('parseMoneyInput', () => {
+  const cents = (text: string, locale = 'en-US') => {
+    const read = parseMoneyInput(text, locale)
+    return read.ok ? read.cents : read.problem
+  }
+
+  it.each([
+    ['12', 1200],
+    ['12.5', 1250],
+    ['12.50', 1250],
+    ['  701.42 ', 70142],
+    ['$1,234.56', 123456],
+    ['1,234', 123400],
+    ['12,50', 1250],
+    ['.5', 50],
+    ['0', 0],
+    ['$5 ', 500],
+    ['99999999.99', 999999999_9],
+  ])('reads %j as %d cents in the US', (text, expected) => {
+    expect(cents(text)).toBe(expected)
+  })
+
+  it.each([
+    ['', 'blank'],
+    ['   ', 'blank'],
+    ['$', 'blank'],
+    ['-5', 'not-money'],
+    ['abc', 'not-money'],
+    ['12.345', 'not-money'],
+    ['1.234.56', 'not-money'],
+    ['1e5', 'not-money'],
+    ['100000000', 'too-big'],
+    ['9999999999999999', 'too-big'],
+  ])('refuses %j as %s', (text, problem) => {
+    expect(cents(text)).toBe(problem)
+  })
+
+  it("follows the locale's decimal point", () => {
+    expect(cents('1.234,56', 'de-DE')).toBe(123456)
+    expect(cents('1.234', 'de-DE')).toBe(123400)
+    expect(cents('12,345', 'de-DE')).toBe('not-money')
+  })
+
+  it('reads back what formatMoneyInput writes', () => {
+    for (const locale of ['en-US', 'de-DE']) {
+      for (const c of [1, 50, 70142, 999999999_9]) expect(cents(formatMoneyInput(toCents(c), locale), locale)).toBe(c)
+    }
+    expect(formatMoneyInput(toCents(70142), 'en-US')).toBe('701.42')
+  })
+
+  it('names the currency symbol for the field prefix', () => {
+    expect(currencySymbol('USD', 'en-US')).toBe('$')
+    expect(currencySymbol('EUR', 'en-US')).toBe('€')
+    expect(currencySymbol('GBP', 'en-GB')).toBe('£')
   })
 })

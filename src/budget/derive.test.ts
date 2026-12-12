@@ -399,6 +399,33 @@ describe('envelope status and groups', () => {
     expect(b.groups[0].envelopes.map((v) => v.envelope.name)).toEqual(['groceries'])
     expect(b.groups[1].envelopes.map((v) => v.envelope.name)).toEqual(['rent', 'phone bill'])
     expect(b.envelope(archivedFun.id)?.envelope.name).toBe('fun money')
+    expect(b.archived.map((v) => v.envelope.name)).toEqual(['fun money'])
+  })
+})
+
+describe('archive plan', () => {
+  const ledger = () => book().income('2026-12-01', 100000).stuff('2026-12-01', groceries, 4210)
+
+  it('returns a positive balance to ready to stuff, and nothing from an empty envelope', () => {
+    const b = ledger().at('2026-12-11')
+    expect(b.archivePlan(groceries.id)).toEqual({ ok: true, returns: 4210 })
+    expect(b.archivePlan(rent.id)).toEqual({ ok: true, returns: 0 })
+  })
+
+  it('refuses an overspent envelope, so its debt cannot vanish from view', () => {
+    const b = ledger().expense('2026-12-05', groceries, 5000).at('2026-12-11')
+    expect(b.archivePlan(groceries.id)).toEqual({ ok: false, rejection: { reason: 'archive-overspent', id: groceries.id, balance: -790 } })
+  })
+
+  it('refuses an envelope with scheduled movements, which would post from a hidden envelope', () => {
+    const b = ledger().expense('2026-12-20', groceries, 100).expense('2027-01-03', groceries, 100).at('2026-12-11')
+    expect(b.archivePlan(groceries.id)).toEqual({ ok: false, rejection: { reason: 'archive-scheduled', id: groceries.id, count: 2 } })
+  })
+
+  it('is ok and returns nothing for an envelope already archived, and refuses an unknown one', () => {
+    const b = book([{ ...groceries, archived: true }]).at('2026-12-11')
+    expect(b.archivePlan(groceries.id)).toEqual({ ok: true, returns: 0 })
+    expect(b.archivePlan(id('nope'))).toEqual({ ok: false, rejection: { reason: 'unknown-envelope', id: 'nope' } })
   })
 })
 

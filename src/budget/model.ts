@@ -2,7 +2,7 @@
 // the stored rows too (brands are type-only), so a backup is a straight dump and there is no
 // row-to-domain mapping. Nothing here is derived: balances, ready to stuff, "scheduled" and
 // "last stuffed" are all computed in derive.ts.
-import { DEFAULT_CURRENCY, type Amount, type Currency } from './money.ts'
+import { DEFAULT_CURRENCY, type Amount, type Cents, type Currency } from './money.ts'
 import { addMonths, dateIn, monthOf, type DayOfMonth, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
 
 declare const envelopeIdBrand: unique symbol
@@ -186,6 +186,9 @@ export type Rejection =
   | { readonly reason: 'blank-name' }
   | { readonly reason: 'kind-change' }
   | { readonly reason: 'not-a-bill'; readonly id: EnvelopeId }
+  // An archived envelope takes no new movements, so archiving must not strand money in it.
+  | { readonly reason: 'archive-overspent'; readonly id: EnvelopeId; readonly balance: Cents }
+  | { readonly reason: 'archive-scheduled'; readonly id: EnvelopeId; readonly count: number }
 
 /** null when `m` may be written. `isEdit` lets an old movement keep naming an archived envelope. */
 export function checkMovement(m: MovementDraft, envelopes: ReadonlyMap<EnvelopeId, Envelope>, isEdit: boolean, today: LocalDate): Rejection | null {

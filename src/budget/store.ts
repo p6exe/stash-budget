@@ -9,6 +9,7 @@ import { monthOf, type LocalDate } from './dates.ts'
 import { positivePart, toAmount, toCents } from './money.ts'
 import {
   DEFAULT_SETTINGS,
+  READY,
   checkEnvelope,
   checkMovement,
   payId,
@@ -16,6 +17,7 @@ import {
   type Envelope,
   type EnvelopeDraft,
   type EnvelopeId,
+  type EnvelopeKind,
   type Movement,
   type MovementDraft,
   type MovementId,
@@ -64,6 +66,9 @@ export function createStore(stash: StashDb) {
     const { id: _id, ...settings } = row
     return { settings, envelopes, movements }
   }
+
+  const activeOf = async (kind: EnvelopeKind) =>
+    (await stash.envelopes.filter((e) => e.kind === kind && !e.archived).toArray()).sort((a, b) => a.order - b.order)
 
   const write = async <T>(work: () => Promise<T>): Promise<T> => {
     const result = await stash.transaction('rw', stash.settings, stash.envelopes, stash.movements, work)
@@ -124,6 +129,47 @@ export function createStore(stash: StashDb) {
         const order = existing?.order ?? Math.max(-1, ...siblings.map((e) => e.order)) + 1
         const stored = { order, archived: existing?.archived ?? false, createdOn: existing?.createdOn ?? today }
         await stash.envelopes.put({ ...draft, name: draft.name.trim(), ...stored } as Envelope)
+      }),
+
+    /**
+     * Put `id` at position `to` (clamped) among the active envelopes of its kind and renumber
+     * them from 0. Absolute, so a double tap that lands before the re-render moves once.
+     */
+    moveEnvelope: (id: EnvelopeId, to: number) =>
+      write(async () => {
+        const envelope = await stash.envelopes.get(id)
+        if (!envelope) throw new RecordError({ reason: 'unknown-envelope', id })
+        if (envelope.archived) throw new RecordError({ reason: 'archived-envelope', id })
+        const others = (await activeOf(envelope.kind)).filter((e) => e.id !== id)
+        others.splice(Math.max(0, Math.min(to, others.length)), 0, envelope)
+        await stash.envelopes.bulkPut(others.flatMap((e, order) => (e.order === order ? [] : [{ ...e, order }])))
+      }),
+
+    /**
+     * Hide `id` from the groups, all or nothing. A positive balance goes back to ready to stuff
+     * as a move with the caller's `returnId`, so a retry never returns it twice. Refused while
+     * it is overspent or has scheduled movements (budget.archivePlan says why).
+     */
+    archiveEnvelope: (id: EnvelopeId, today: LocalDate, returnId: MovementId) =>
+      write(async () => {
+        const snapshot = await read()
+        const plan = deriveBudget(snapshot, today).archivePlan(id)
+        if (!plan.ok) throw new RecordError(plan.rejection)
+        const envelope = snapshot.envelopes.find((e) => e.id === id)!
+        if (envelope.archived) return
+        const returns = toAmount(plan.returns)
+        if (returns) await stash.movements.put({ kind: 'move', id: returnId, from: id, to: READY, amount: returns, date: today, note: 'archived', recordedAt: Date.now() as Timestamp })
+        await stash.envelopes.put({ ...envelope, archived: true })
+      }),
+
+    /** Unarchive `id`, last in its kind. The money it returned stays in ready to stuff. */
+    bringBackEnvelope: (id: EnvelopeId) =>
+      write(async () => {
+        const envelope = await stash.envelopes.get(id)
+        if (!envelope) throw new RecordError({ reason: 'unknown-envelope', id })
+        if (!envelope.archived) return
+        const order = Math.max(-1, ...(await activeOf(envelope.kind)).map((e) => e.order)) + 1
+        await stash.envelopes.put({ ...envelope, archived: false, order })
       }),
 
     /**

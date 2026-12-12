@@ -92,3 +92,45 @@ export function formatMoney(c: Cents, currency: Currency, locale?: string): stri
     .map((part) => (part.type === 'minusSign' ? '−' : part.value))
     .join('')
 }
+
+/** What an amount field holds once read: cents, or why it isn't money. */
+export type MoneyInput = { readonly ok: true; readonly cents: Cents } | { readonly ok: false; readonly problem: 'blank' | 'not-money' | 'too-big' }
+
+function decimalSeparator(locale?: string): string {
+  return new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === 'decimal')?.value ?? '.'
+}
+
+/**
+ * Reads what a person types in an amount field, with integer math only. Currency symbols and
+ * spaces around it are ignored. The last "." or "," followed by one or two digits is the decimal
+ * point and any other is grouping, so "$1,234.56", "1234.5" and "12,50" all read. Three digits
+ * after the locale's own decimal point ("12.345" in the US) is a typo, not $12,345. Negative
+ * amounts are not money here: direction lives in what the amount is for.
+ */
+export function parseMoneyInput(text: string, locale?: string): MoneyInput {
+  const t = text.replace(/\s/g, '').replace(/^(?:\p{Sc}|[A-Z]{3})+|(?:\p{Sc}|[A-Z]{3})+$/gu, '')
+  if (t === '') return { ok: false, problem: 'blank' }
+  if (!/^[\d.,]+$/.test(t) || !/\d/.test(t)) return { ok: false, problem: 'not-money' }
+
+  const point = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','))
+  const tail = point < 0 ? '' : t.slice(point + 1)
+  const hasDecimals = point >= 0 && /^\d{1,2}$/.test(tail)
+  if (point >= 0 && t[point] === decimalSeparator(locale) && tail.length === 3) return { ok: false, problem: 'not-money' }
+
+  const whole = hasDecimals ? t.slice(0, point) : t
+  if (hasDecimals && whole.includes(t[point])) return { ok: false, problem: 'not-money' }
+  const digits = whole.replace(/[.,]/g, '')
+  if (digits.length > 12) return { ok: false, problem: 'too-big' }
+  const cents = Number(digits || '0') * 100 + (hasDecimals ? Number(tail.padEnd(2, '0')) : 0)
+  return cents > KEYPAD_MAX ? { ok: false, problem: 'too-big' } : { ok: true, cents: toCents(cents) }
+}
+
+/** 70142 → "701.42" (or "701,42"): an amount field's starting text, which parseMoneyInput reads back. */
+export function formatMoneyInput(c: Cents, locale?: string): string {
+  return (c / 100).toFixed(2).replace('.', decimalSeparator(locale))
+}
+
+/** "$" for USD: the prefix drawn in an amount field. */
+export function currencySymbol(currency: Currency, locale?: string): string {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency }).formatToParts(0).find((p) => p.type === 'currency')?.value ?? currency
+}
