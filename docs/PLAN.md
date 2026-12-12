@@ -28,7 +28,8 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 | **Fixed** | rent (dec 31), phone bill (dec 18) | Fixed amount + **due date**; the due date becomes an upcoming transaction and a reminder automatically |
 | **Savings** | emergency fund | **Goal amount + target date**; shows "$X saved of $Y goal · by date" |
 
-- **Envelope balance** = left over from last month + stuffed − spent ± moves.
+- **Envelope balance** = carried over from last month + stuffed + refunds − spent ± moves. Un-stuffing is a move back to Ready to Stuff.
+- Every number on screen is computed from one ledger of money movements (section 6); nothing derived is stored.
 - The rule the app enforces: **every dollar gets a job.** When Ready to Stuff reaches $0, the whole budget is planned.
 
 ---
@@ -159,7 +160,7 @@ This copies the screenshot's flow because it's fast:
 - **move:** amount, **from** envelope → **to** envelope (or to/from Ready to Stuff).
 - **income:** amount, date and source. It goes straight into Ready to Stuff, with an optional "stuff now" button afterwards.
 - The keypad types cents automatically: typing `1 2 3 4` shows `$12.34`. Hold ⌫ to clear.
-- Choosing a future date makes the transaction **scheduled** (it shows as upcoming).
+- Choosing a future date makes an expense or income **scheduled** (it shows as upcoming and starts counting on its day). Moves and stuffing are always today or earlier.
 - **Remembers the last envelope used**, so a second expense takes two taps.
 
 ### 2d. Overview screen (month calendar)
@@ -195,7 +196,7 @@ This copies the screenshot's flow because it's fast:
 └─────────────────────────────────┘
 ```
 
-- **Days spend-free** (expanded): a streak count plus a list of the spend-free days. It's a fun motivator.
+- **Days spend-free** (expanded): a streak count plus a list of the spend-free days. It's a fun motivator. A day is spend-free once it is over and had no expense from a **variable** envelope: paying a bill or adding to savings doesn't break it. The streak counts back from yesterday.
 - **Upcoming transactions** (expanded): fixed-envelope due dates, scheduled transactions and reminders, each with **pay** (records the expense) and **add to calendar**.
 - **Tap a day** to see everything on that day. The **+** button then defaults to that date.
 - **Below the screenshot's content** we add a spending-by-envelope donut, savings goal progress and a "vs last month" comparison.
@@ -204,9 +205,9 @@ This copies the screenshot's flow because it's fast:
 
 Settings opens as a sheet with these sections:
 - **Appearance:** light, dark or follow the phone; palette presets; a custom accent color for each mode; a live preview tile.
-- **Envelopes:** manage groups, reorder, archived envelopes.
+- **Envelopes:** reorder and archived envelopes. The groups are the three envelope kinds, so there is nothing to manage.
 - **Reminders:** default alert time and lead days; manage all reminders.
-- **Budget:** currency, week start, rollover on or off.
+- **Budget:** currency (two-decimal currencies only), week start, rollover on or off. A rollover change takes effect next month.
 - **Data:** backup to file, restore, CSV import, delete everything.
 - **Privacy:** PIN lock.
 - **About / install help**
@@ -302,7 +303,7 @@ On iPhone, a PWA **cannot schedule a notification to fire later while the app is
 
 ### Data safety
 - Data lives only in that Home Screen app. **Deleting the app deletes the data.**
-- Ask the browser to keep the data permanently (`navigator.storage.persist()`).
+- Ask the browser to keep the data permanently (`navigator.storage.persist()`), after the first save rather than at launch.
 - Backup to a `.json` file (Files or iCloud Drive) and restore from it, plus a "back up?" reminder every 2 weeks.
 
 ### Other limits
@@ -313,37 +314,49 @@ On iPhone, a PWA **cannot schedule a notification to fire later while the app is
 
 ## 6. Data model (IndexedDB tables)
 
+Code: `src/budget/` (`model.ts` for the stored shapes, `derive.ts` for every derived number). Dexie schema version 1, client-generated string ids, and each row is the domain object itself, so a backup is a straight dump of the tables.
+
 ```ts
-settings     { id: 'app', currency, weekStart, rollover,
-               lastStuffedAt, lastBackupAt, pinHash? }
-               // appearance lives in localStorage, not here (see 2e)
+settings   { id: 'app', currency, weekStart,
+             rollover: [{ from: '2027-01', on: false }, …] }   // history, empty = on
+             // appearance lives in localStorage, not here (see 2e)
 
-groups       { id, kind: 'variable'|'fixed'|'savings', name, order, collapsed }
+envelopes  { id, kind, name, emoji, order, archived,
+             monthlyTarget | null,        // kind: 'variable'
+             bill, dueDay,                // kind: 'fixed'
+             goal, goalDate }             // kind: 'savings'
 
-envelopes    { id, groupId, kind: 'variable'|'fixed'|'savings', name, emoji,
-               monthlyTarget?,                       // variable
-               billAmount?, dueDay?, repeat?,        // fixed
-               goalAmount?, goalDate?,               // savings
-               order, archived }
+movements  { id, kind, date: '2026-12-11', amount, note, recordedAt, …endpoints }
 
-incomes      { id, date, amount, source, note }                       // → ready to stuff
-
-allocations  { id, date, month: '2026-12', envelopeId, amount }      // stuffing (− = return)
-
-transfers    { id, date, fromEnvelopeId | 'ready', toEnvelopeId | 'ready', amount, note }
-
-transactions { id, date, envelopeId, amount, note, kind: 'expense'|'refund',
-               status: 'posted'|'scheduled', reminderId? }
-
-reminders    { id, title, amount?, envelopeId?, date, time, repeat, leadDays, active, lastDoneAt? }
+reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, active, lastDoneAt? }
+             // Phase 10 adds this table as schema version 2
 ```
 
-**Derived values** are calculated, never stored, so they can't drift:
-- `readyToStuff` = all income − all allocations ± transfers involving 'ready'
-- `envelopeBalance(env, month)` = carryover + allocations ± transfers − expenses + refunds
-- `spentSinceLastStuff` = expenses dated after `settings.lastStuffedAt`, split into variable and fixed for the stacked bar
-- `isSpendFree(day)` = no posted expenses on that day (past days only)
-- `savingsNeededPerMonth` = (goal − saved) ÷ months until goalDate
+- **Money** is whole cents. Every stored amount is positive; the movement's kind says which way it goes.
+- **Envelopes** are a union by kind, so a goal can't sit on a variable envelope. The kind is the group (no groups table) and never changes after creation.
+- **Movements** are one ledger. Each kind fixes where the money comes from and goes to:
+
+| kind | from → to | can be scheduled |
+|---|---|---|
+| income | outside → ready to stuff | yes |
+| stuff | ready to stuff → envelope | no |
+| move | envelope → envelope or ready to stuff | no |
+| expense | envelope → outside | yes |
+| refund | outside → envelope | no |
+
+- **Dates** are local calendar days (`'YYYY-MM-DD'`) and months (`'YYYY-MM'`). A movement dated after today is scheduled; nothing stores a status. `recordedAt` only orders movements on the same day.
+- **Paying a bill** (Phase 7 and 10) writes one expense with the id `pay:<envelope>:<month>`, so tapping pay twice pays once.
+- `lastBackupAt` and the PIN hash arrive with Phase 11.
+
+**Derived values** are calculated from `(data, today)`, never stored, so they can't drift:
+- `readyToStuff` = income − stuffing + moves back to ready + leftovers returned at month start. It can go negative.
+- `envelope balance` = carried in + stuffed + moved in + refunds − moved out − spent, over movements dated up to today.
+- **Rollover** (on by default): leftovers carry into next month, negative ones too. With rollover off, on the 1st a variable envelope's positive leftover returns to Ready to Stuff; an overspent one keeps its negative balance. Fixed and savings envelopes always carry. The setting is a history, so turning it off in March never changes January.
+- `spentSinceLastStuff` = expenses recorded after the latest stuff, split by envelope kind for the stacked bar.
+- `isSpendFree(day)` = a finished day, on or after the first movement, with no expense from a variable envelope.
+- `moneyIn` / `moneyOut` = income + refunds / expenses dated in the month, up to today.
+- `savingsNeededPerMonth` = ⌈(goal − balance at month start) ÷ months left⌉, counting this month up to but not including the goal month, at least one. $5,000 by Jun 11 seen in December is $833.34/mo.
+- `upcoming` = scheduled movements, plus each fixed envelope's unpaid bill on its due day (clamped to short months), overdue once the day has passed.
 
 ---
 
@@ -363,13 +376,13 @@ Each phase ends with something that runs on a phone.
 
 ### Phase 2: Data layer
 - Dexie tables, money helpers (cents ↔ "$1,234.56"), and the derived-value functions above, with unit tests (Vitest).
-- Seed data matching the screenshots, for development.
-- ✅ **Done when:** the tests pass and data survives a reload.
+- Seed data matching the screenshots, for development: open `/stash-budget/?seed` on the dev server. Ready to Stuff reads $611.08 rather than the screenshot's $2,000.00, because $2,000 of income can't also fund $1,388.92 of envelopes.
+- ✅ **Done when:** the tests pass, including an IndexedDB write → close → reopen round trip; the app opens its database in WebKit online and offline; and the production bundle contains no seed. Phase 2 has no screen that saves data, so "survives a reload" through the UI is proven in Phase 3.
 
 ### Phase 3: Envelopes screen
 - Group sections with totals; variable and fixed tiles in 2 columns; full-width savings tiles; progress bars; empty, low and overspent states.
 - Create and edit an envelope (kind, emoji, name, target, bill amount and due day, goal and date); reorder; archive.
-- ✅ **Done when:** you can rebuild the screenshot's envelope list in the app.
+- ✅ **Done when:** you can rebuild the screenshot's envelope list in the app, and a new envelope is still there after a reload.
 
 ### Phase 4: + sheet (expense / move / income)
 - Full-screen sheet, segmented control, big amount, custom keypad, date chip, note, envelope picker with a live balance bar.
@@ -435,3 +448,6 @@ Each phase ends with something that runs on a phone.
 - Should the budget follow calendar months or paychecks (e.g. every 2 weeks)? Assumed: calendar months, plus the "since you last stuffed" view for paycheck-style budgeting.
 - Single currency only? Assumed: yes.
 - Should a **credit card** envelope be special? The screenshot uses a variable envelope for it, which works as "money set aside to pay the card". Assumed: no special handling.
+- Should paying a bill or adding to savings break a spend-free day? Assumed: no, only variable-envelope expenses do, and today only counts once it's over.
+- With rollover off, should a fixed envelope's surplus also return to Ready to Stuff once the bill is paid? Assumed: no, fixed and savings always carry.
+- Currencies with no decimals (JPY, KRW)? Assumed: not offered, so a currency change never reinterprets stored cents.
