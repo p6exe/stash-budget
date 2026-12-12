@@ -59,6 +59,7 @@ export default async function ({ page, context, browser, url, shot, aria, log, c
 - Any uncaught page error fails the run even if every check passed.
 - Prefer `getByRole` / `getByLabel` / `getByText` with the exact visible words. Never use coordinates or CSS position. If a control has no accessible name, give it one in the app (that is an accessibility bug too) rather than selecting around it.
 - To prove a value was saved, reload the page (or open it in a second page of the same `context`) and read it back from the screen. A toast or a status message alone is not proof.
+- Dates: the app reads today from the device. Pin it with `await page.clock.setFixedTime(new Date('2026-12-20T12:00:00'))` before `page.goto`, and set it again then reload to move time on. That is environment emulation, like the color scheme, not a test hook (see journeys/envelopes.mjs).
 - Offline: `await context.setOffline(true)` (works in preview mode only, once the service worker controls the page; see journeys/pwa-offline.mjs).
 - Existing journeys live in `journeys/`, one per feature in `features/`. Add a journey whenever you add a feature file.
 

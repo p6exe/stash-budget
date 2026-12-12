@@ -28,10 +28,31 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
 
   useLayoutEffect(() => {
     if (open) return
-    const target = focusAfterClose.current ? document.getElementById(focusAfterClose.current) : opener.current
+    const focusId = focusAfterClose.current
+    const target = opener.current
     focusAfterClose.current = null
     opener.current = null
-    if (target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true })
+    if (!focusId) {
+      if (target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true })
+      return
+    }
+    // A new tile renders only once the store's change reaches the page, which can be after the
+    // sheet is gone: wait briefly for it, unless focus has gone somewhere on purpose meanwhile.
+    const tryFocus = () => {
+      const el = document.getElementById(focusId)
+      const free = document.activeElement === document.body || document.activeElement === null
+      if (el && free) el.focus({ preventScroll: true })
+      return !!el || !free
+    }
+    if (tryFocus()) return
+    const watch = new MutationObserver(() => tryFocus() && stop())
+    const timer = setTimeout(() => stop(), 2000)
+    const stop = () => {
+      watch.disconnect()
+      clearTimeout(timer)
+    }
+    watch.observe(document.body, { childList: true, subtree: true })
+    return stop
   }, [open])
 
   const Current = open && (registry[open.sheet.kind] as ComponentType<SheetProps<SheetKind>>)

@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 2 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 3 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -39,6 +39,7 @@ Keep implementation details out. Name only user paths, stable handles, required 
 ## Features
 
 - [App shell](./shell.md) covers opening the app: header, floating tab bar, empty state, targets, safe areas and focus.
+- [Envelopes](./envelopes.md) covers the home screen's groups and tiles, making and editing envelopes, arranging, archiving and bringing back, and bills turning overdue.
 - [Tabs](./tabs.md) covers switching between envelopes and overview, reload and history behavior.
 - [Sheets](./sheets.md) covers the add and settings sheets: opening, closing, focus and the one-sheet rule.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.

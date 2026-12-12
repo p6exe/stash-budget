@@ -1,12 +1,12 @@
 # App shell
 
-Opening Stash shows the frame every screen lives in: the name "stash" and a round ⋯ settings button at the top, the current screen in the middle, and a floating pill bar at the bottom with the envelopes tab, a big accent + button and the overview tab. It opens on the envelopes screen, which for now shows the friendly "no envelopes yet" empty state. Content scrolls under the floating bar and the frame keeps clear of the notch and the home indicator.
+Opening Stash shows the frame every screen lives in: the name "stash" and a round ⋯ settings button at the top, the current screen in the middle, and a floating pill bar at the bottom with the envelopes tab, a big accent + button and the overview tab. It opens on the envelopes screen, which on a first launch shows the "no envelopes yet" card above the starter tiles (see [envelopes](./envelopes.md)). Content scrolls under the floating bar and the frame keeps clear of the notch and the home indicator.
 
 ## Sub-features
 
 - `shell-header` shows the heading "stash", the settings button and the tab title "Stash".
 - `shell-tabbar` shows navigation "main" with the envelopes and overview links and the add button, envelopes marked current.
-- `shell-empty` shows the envelopes empty state "no envelopes yet" on first launch.
+- `shell-empty` shows the "no envelopes yet" card on first launch.
 - `shell-targets` keeps every control at least 44×44 and fully on screen.
 - `shell-scroll-under` lets the last content scroll fully above the floating bar.
 - `shell-safe-area` keeps the header below the top inset and floats the bar 12px above the bottom inset.
@@ -30,7 +30,7 @@ Preconditions:
 - **Scroll under the bar.** The journey shrinks the viewport to 420px tall, scrolls to the end, and checks the last tile, `new savings goal`, ends above the bar's top edge.
 - **Safe areas.** The journey sets the shell's `--safe-top: 59px` and `--safe-bottom: 34px` (iPhone 15 insets) and checks the bar's bottom edge sits 34 + 12px above the viewport bottom and the logo and settings button start below 59px.
 - **Focus and motion.** The journey presses Tab and checks settings gets a solid 3px outline, then checks the + is reachable by Tab. With reduced motion emulated it checks the tab links' transition duration is 0s.
-- **Proof.** `shell.aria.txt` lists the header, navigation and empty state; `01-shell.png`, `02-keyboard-focus.png`, `03-short-screen-scrolled.png` and `04-simulated-insets.png` show each state; `steps.log` records every box measured.
+- **Proof.** `shell.aria.txt` lists the header, navigation and the new-user envelopes screen; `01-shell.png`, `02-keyboard-focus.png`, `03-short-screen-scrolled.png` and `04-simulated-insets.png` show each state; `steps.log` records every box measured.
 
 ## Gotchas
 
