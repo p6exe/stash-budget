@@ -40,5 +40,6 @@ Keep implementation details out. Name only user paths, stable handles, required 
 
 - [App shell](./shell.md) covers opening the app: header, floating tab bar, empty state, targets, safe areas and focus.
 - [Tabs](./tabs.md) covers switching between envelopes and overview, reload and history behavior.
+- [Sheets](./sheets.md) covers the add and settings sheets: opening, closing, focus and the one-sheet rule.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.
 - [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.

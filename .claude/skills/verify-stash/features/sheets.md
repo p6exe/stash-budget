@@ -1,0 +1,36 @@
+# Sheets
+
+The + button opens the add sheet and the ⋯ settings button opens the settings sheet. Each is a full-screen sheet with a lowercase title, a close button and, for now, a friendly placeholder saying what comes later (Phase 4 fills the add sheet, Phase 9 the settings sheet). The page behind an open sheet cannot be used, so only one sheet is ever open. Sheets never change the address or the history.
+
+## Sub-features
+
+- `sheet-add` + opens dialog "add" with its placeholder.
+- `sheet-settings` the settings button opens dialog "settings" with its placeholder.
+- `sheet-dismiss` the close button and Escape close the sheet; a keyboard user's focus returns to the button that opened it.
+- `sheet-single` while a sheet is open the page behind it does not respond, so a second sheet cannot open.
+- `sheet-safe-area` the close button is a 44px target below the top inset.
+
+## How to get to it (user POV)
+
+- Tap the big + in the middle of the floating bar.
+- Tap the round ⋯ button at the top right.
+
+## Driving it with verify-stash
+
+Preconditions:
+
+- Baseline preconditions from the README.
+
+- **Add sheet.** Run `npm run verify -s -- run .claude/skills/verify-stash/journeys/sheets.mjs`. The journey focuses button `add` and presses Enter, then checks dialog `add` covers the screen, shows its placeholder and holds focus.
+- **Single sheet.** With the add sheet open the journey tries to click button `settings` for one second; the click must fail and exactly one `dialog[open]` must exist.
+- **Close.** The journey clicks the sheet's button `close` and checks no dialog is open and focus is back on `add`.
+- **Settings and Escape.** The journey opens button `settings` from the keyboard, checks dialog `settings` and its placeholder, presses Escape, and checks it closed with focus back on `settings`. It then taps `settings` again to prove it reopens.
+- **Safe area.** With `--safe-top: 59px` simulated, the journey checks the close button starts below 59px and is at least 44×44.
+- **URL and history.** At the end the hash is empty and `history.length` is unchanged.
+- **Proof.** `add-sheet.aria.txt` shows dialog `add` with heading and close button; `01-add-sheet.png`, `02-add-closed.png`, `03-settings-sheet.png` and `04-settings-simulated-insets.png` show each step.
+
+## Gotchas
+
+- A tap does not focus a button in WebKit (or on iOS), so there is nothing to return focus to after a tap. The focus-return checks use the keyboard path on purpose.
+- The sheet takes focus itself on open, not its close button, so no focus ring shows after a tap. Tab moves to the close button.
+- Clicks behind an open sheet hang until their timeout, because the page is inert. Pass a short `timeout` when probing them.
