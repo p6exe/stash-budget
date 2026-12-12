@@ -139,8 +139,8 @@ export type UpcomingItem =
   | { readonly kind: 'bill'; readonly date: LocalDate; readonly envelope: FixedEnvelope; readonly amount: Cents; readonly overdue: boolean }
 
 type Flows = { added: number; taken: number; stuffed: number; spent: number }
-type ReadyFlows = { in: number; out: number; income: number; deposits: number; refunds: number; expenses: number }
-type MonthBucket = { readonly envelopes: Map<EnvelopeId, Flows>; readonly ready: ReadyFlows }
+type MonthTotals = { readyIn: number; readyOut: number; income: number; deposits: number; refunds: number; expenses: number }
+type MonthBucket = { readonly envelopes: Map<EnvelopeId, Flows>; readonly totals: MonthTotals }
 type WalkedMonth = { readonly envelopes: ReadonlyMap<EnvelopeId, EnvelopeMonth>; readonly ready: Cents; readonly returned: Cents }
 
 const NO_FLOWS: Flows = { added: 0, taken: 0, stuffed: 0, spent: 0 }
@@ -166,7 +166,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     const month = monthOf(m.date)
     let bucket = buckets.get(month)
     if (!bucket) {
-      bucket = { envelopes: new Map(), ready: { in: 0, out: 0, income: 0, deposits: 0, refunds: 0, expenses: 0 } }
+      bucket = { envelopes: new Map(), totals: { readyIn: 0, readyOut: 0, income: 0, deposits: 0, refunds: 0, expenses: 0 } }
       buckets.set(month, bucket)
     }
     const flowsOf = (id: EnvelopeId) => {
@@ -175,20 +175,20 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
       return flows
     }
     const { from, to } = flowOf(m)
-    if (from === READY) bucket.ready.out += m.amount
+    if (from === READY) bucket.totals.readyOut += m.amount
     else if (isEnvelopeId(from)) flowsOf(from).taken += m.amount
-    if (to === READY) bucket.ready.in += m.amount
+    if (to === READY) bucket.totals.readyIn += m.amount
     else if (isEnvelopeId(to)) flowsOf(to).added += m.amount
     if (m.kind === 'income') {
-      bucket.ready.income += m.amount
-      bucket.ready.deposits += 1
+      bucket.totals.income += m.amount
+      bucket.totals.deposits += 1
     } else if (m.kind === 'stuff') {
       flowsOf(m.to).stuffed += m.amount
     } else if (m.kind === 'refund') {
-      bucket.ready.refunds += m.amount
+      bucket.totals.refunds += m.amount
     } else if (m.kind === 'expense') {
       flowsOf(m.from).spent += m.amount
-      bucket.ready.expenses += m.amount
+      bucket.totals.expenses += m.amount
       if (byId.get(m.from)?.kind === 'variable') spentOn.add(m.date)
     }
   }
@@ -220,14 +220,14 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
           balance: toCents(carriedIn + flows.added - flows.taken),
         })
       }
-      const ready = (prev?.ready ?? 0) + returnedAll + (bucket ? bucket.ready.in - bucket.ready.out : 0)
+      const ready = (prev?.ready ?? 0) + returnedAll + (bucket ? bucket.totals.readyIn - bucket.totals.readyOut : 0)
       walked.push({ envelopes: ends, ready: toCents(ready), returned: toCents(returnedAll) })
     }
     return walked[index]
   }
 
   const now = walkTo(thisMonth)!
-  const nowBucket = buckets.get(thisMonth)?.ready
+  const nowTotals = buckets.get(thisMonth)?.totals
 
   const envelopeMonth = (id: EnvelopeId, month: MonthKey): EnvelopeMonth | undefined => {
     if (!byId.has(id)) return undefined
@@ -275,13 +275,13 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     let view = months.get(m)
     if (view) return view
     const days = daysOf(m).map((date) => ({ date, state: dayState(date) }))
-    const flows = buckets.get(m)?.ready
+    const totals = buckets.get(m)?.totals
     view = {
       month: m,
       days,
       spendFreeDays: days.filter((d) => d.state === 'spend-free').map((d) => d.date),
-      moneyIn: toCents((flows?.income ?? 0) + (flows?.refunds ?? 0)),
-      moneyOut: toCents(flows?.expenses ?? 0),
+      moneyIn: toCents((totals?.income ?? 0) + (totals?.refunds ?? 0)),
+      moneyOut: toCents(totals?.expenses ?? 0),
       upcoming: m < thisMonth ? [] : upcomingIn(m),
     }
     months.set(m, view)
@@ -306,10 +306,10 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     format: (c) => formatMoney(c, settings.currency),
     ready: {
       amount: now.ready,
-      depositsThisMonth: nowBucket?.deposits ?? 0,
-      incomeThisMonth: toCents(nowBucket?.income ?? 0),
-      stuffedThisMonth: toCents(nowBucket?.out ?? 0),
-      returnedThisMonth: toCents((nowBucket ? nowBucket.in - nowBucket.income : 0) + now.returned),
+      depositsThisMonth: nowTotals?.deposits ?? 0,
+      incomeThisMonth: toCents(nowTotals?.income ?? 0),
+      stuffedThisMonth: toCents(nowTotals?.readyOut ?? 0),
+      returnedThisMonth: toCents((nowTotals ? nowTotals.readyIn - nowTotals.income : 0) + now.returned),
     },
     spentSinceLastStuff,
     groups,

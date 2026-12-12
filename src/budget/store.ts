@@ -168,6 +168,4 @@ export function createStore(stash: StashDb) {
   }
 }
 
-export type Store = ReturnType<typeof createStore>
-
 export const store = createStore(db)
