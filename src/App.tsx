@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from 'react'
+import { BudgetGate } from './budget/BudgetGate.tsx'
 import { EmptyState } from './screens/EmptyState.tsx'
 import { EnvelopesScreen } from './screens/EnvelopesScreen.tsx'
 import { OverviewScreen } from './screens/OverviewScreen.tsx'
@@ -23,8 +24,10 @@ export default function App() {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const Screen = SCREENS[tab]
 
+  // The whole shell waits for the first read, so it paints in one piece instead of the
+  // screen popping in a frame after the header.
   return (
-    <>
+    <BudgetGate failed={<StorageFailed />}>
       <header className={styles.header}>
         <h1 className={styles.logo}>stash</h1>
         <button
@@ -46,6 +49,14 @@ export default function App() {
           <EmptyState {...SHEETS[sheet]} />
         </SheetDialog>
       )}
-    </>
+    </BudgetGate>
+  )
+}
+
+function StorageFailed() {
+  return (
+    <main className={styles.main}>
+      <EmptyState art="⚠️" title="couldn't open your data" body="stash can't reach the storage on this device right now. close any other stash tabs, then open it again." />
+    </main>
   )
 }

@@ -1,0 +1,173 @@
+// The UI's only door to stored budget data. Reads: load and watch give a Snapshot for
+// deriveBudget. Writes: each function is one IndexedDB transaction that checks the draft against
+// the rows it reads in that same transaction and writes all or nothing. Ids come from the
+// caller (or are deterministic), so running any write twice leaves the same state.
+import { liveQuery } from 'dexie'
+import { db, SCHEMA_VERSION, type StashDb } from './db.ts'
+import { deriveBudget, type Snapshot } from './derive.ts'
+import { monthOf, type LocalDate } from './dates.ts'
+import { positivePart, toAmount, toCents } from './money.ts'
+import {
+  DEFAULT_SETTINGS,
+  checkEnvelope,
+  checkMovement,
+  payId,
+  withRollover,
+  type Envelope,
+  type EnvelopeDraft,
+  type EnvelopeId,
+  type Movement,
+  type MovementDraft,
+  type MovementId,
+  type Rejection,
+  type Settings,
+  type Timestamp,
+} from './model.ts'
+
+export class RecordError extends Error {
+  readonly rejection: Rejection
+  constructor(rejection: Rejection) {
+    super(rejection.reason)
+    this.rejection = rejection
+  }
+}
+
+/** A straight dump of every table, JSON-safe as is. Phase 11 adds the file picker and parsing. */
+export type Backup = {
+  readonly format: 'stash-backup'
+  readonly schema: number
+  readonly exportedAt: Timestamp
+  readonly settings: Settings
+  readonly envelopes: readonly Envelope[]
+  readonly movements: readonly Movement[]
+}
+
+export type BudgetLoad =
+  | { readonly status: 'opening' }
+  | { readonly status: 'ready'; readonly snapshot: Snapshot }
+  | { readonly status: 'failed'; readonly error: unknown }
+
+export function createStore(stash: StashDb) {
+  let persistRequested = false
+
+  // Browsers grant persistence more readily once the site has been used, and before the first
+  // write there is nothing worth keeping, so ask after the first successful write, never at launch.
+  const afterWrite = () => {
+    if (persistRequested) return
+    persistRequested = true
+    void navigator.storage?.persist?.().catch(() => false)
+  }
+
+  const read = async (): Promise<Snapshot> => {
+    const [row, envelopes, movements] = await Promise.all([stash.settings.get('app'), stash.envelopes.toArray(), stash.movements.toArray()])
+    if (!row) return { settings: DEFAULT_SETTINGS, envelopes, movements }
+    const { id: _id, ...settings } = row
+    return { settings, envelopes, movements }
+  }
+
+  const write = async <T>(work: () => Promise<T>): Promise<T> => {
+    const result = await stash.transaction('rw', stash.settings, stash.envelopes, stash.movements, work)
+    afterWrite()
+    return result
+  }
+
+  return {
+    /** One consistent snapshot of all three tables. */
+    load: () => stash.transaction('r', stash.settings, stash.envelopes, stash.movements, read),
+
+    /** Calls onChange with the latest snapshot now and after every change (other tabs included), or once with the failure. */
+    watch(onChange: (load: BudgetLoad) => void): () => void {
+      const subscription = liveQuery(read).subscribe({
+        next: (snapshot) => onChange({ status: 'ready', snapshot }),
+        error: (error: unknown) => onChange({ status: 'failed', error }),
+      })
+      return () => subscription.unsubscribe()
+    },
+
+    /** Add or edit movements, all or nothing. An edit keeps its recordedAt, so it keeps its place in the day. */
+    record: (today: LocalDate, ...drafts: readonly MovementDraft[]) =>
+      write(async () => {
+        const envelopes = new Map((await stash.envelopes.toArray()).map((e) => [e.id, e]))
+        const existing = await stash.movements.bulkGet(drafts.map((draft) => draft.id))
+        const now = Date.now() as Timestamp
+        const seen = new Set<MovementId>()
+        const rows = drafts.map((draft, i) => {
+          if (seen.has(draft.id)) throw new RecordError({ reason: 'duplicate-id', id: draft.id })
+          seen.add(draft.id)
+          const rejection = checkMovement(draft, envelopes, existing[i] !== undefined, today)
+          if (rejection) throw new RecordError(rejection)
+          return { ...draft, recordedAt: existing[i]?.recordedAt ?? now } as Movement
+        })
+        await stash.movements.bulkPut(rows)
+      }),
+
+    /** Delete one movement. Resolves to its undo, which puts back the identical row. */
+    remove: (id: MovementId) =>
+      write(async () => {
+        const row = await stash.movements.get(id)
+        await stash.movements.delete(id)
+        return async () => {
+          if (row) await write(() => stash.movements.put(row))
+        }
+      }),
+
+    /** Create or edit an envelope. A new one goes last in its kind; the kind never changes. */
+    saveEnvelope: (draft: EnvelopeDraft) =>
+      write(async () => {
+        const existing = await stash.envelopes.get(draft.id)
+        const rejection = checkEnvelope(draft, existing)
+        if (rejection) throw new RecordError(rejection)
+        const siblings = await stash.envelopes.filter((e) => e.kind === draft.kind).toArray()
+        const order = existing?.order ?? Math.max(-1, ...siblings.map((e) => e.order)) + 1
+        await stash.envelopes.put({ ...draft, name: draft.name.trim(), order, archived: existing?.archived ?? false } as Envelope)
+      }),
+
+    /**
+     * Bring this month's bill to fully paid with one expense dated today. Its id is
+     * pay:<envelope>:<month>, so a double tap writes the same row and never pays twice.
+     */
+    payBill: (id: EnvelopeId, today: LocalDate) =>
+      write(async () => {
+        const snapshot = await read()
+        const view = deriveBudget(snapshot, today).envelope(id)
+        if (view?.kind !== 'fixed') throw new RecordError(view ? { reason: 'not-a-bill', id } : { reason: 'unknown-envelope', id })
+        const paymentId = payId(id, monthOf(today))
+        const previous = snapshot.movements.find((m) => m.id === paymentId)
+        const paidElsewhere = view.spent - (previous?.amount ?? 0)
+        const amount = toAmount(positivePart(toCents(view.envelope.bill - paidElsewhere)))
+        if (!amount) return
+        const draft: MovementDraft = { kind: 'expense', id: paymentId, from: id, amount, date: today, note: '' }
+        const rejection = checkMovement(draft, new Map(snapshot.envelopes.map((e) => [e.id, e])), previous !== undefined, today)
+        if (rejection) throw new RecordError(rejection)
+        await stash.movements.put({ ...draft, recordedAt: previous?.recordedAt ?? (Date.now() as Timestamp) })
+      }),
+
+    /** The rollover toggle: takes effect next month, never rewriting a month already lived. */
+    setRollover: (on: boolean, today: LocalDate) =>
+      write(async () => {
+        const settings = (await stash.settings.get('app')) ?? { ...DEFAULT_SETTINGS, id: 'app' as const }
+        await stash.settings.put({ ...settings, rollover: withRollover(settings.rollover, on, today) })
+      }),
+
+    exportBackup: async (): Promise<Backup> => {
+      const { settings, envelopes, movements } = await stash.transaction('r', stash.settings, stash.envelopes, stash.movements, read)
+      return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: Date.now() as Timestamp, settings, envelopes, movements }
+    },
+
+    /** Replace everything with a backup, atomically. The dev seed loads through here too. */
+    restoreBackup: (backup: Backup) =>
+      write(async () => {
+        if (backup.schema !== SCHEMA_VERSION) throw new Error(`backup schema ${backup.schema} is not ${SCHEMA_VERSION}`)
+        await Promise.all([stash.settings.clear(), stash.envelopes.clear(), stash.movements.clear()])
+        await Promise.all([
+          stash.settings.put({ ...backup.settings, id: 'app' }),
+          stash.envelopes.bulkPut([...backup.envelopes]),
+          stash.movements.bulkPut([...backup.movements]),
+        ])
+      }),
+  }
+}
+
+export type Store = ReturnType<typeof createStore>
+
+export const store = createStore(db)

@@ -174,7 +174,7 @@ export type Rejection =
   | { readonly reason: 'duplicate-id'; readonly id: MovementId }
   | { readonly reason: 'blank-name' }
   | { readonly reason: 'kind-change' }
-  | { readonly reason: 'overspent'; readonly id: EnvelopeId }
+  | { readonly reason: 'not-a-bill'; readonly id: EnvelopeId }
 
 /** null when `m` may be written. `isEdit` lets an old movement keep naming an archived envelope. */
 export function checkMovement(m: MovementDraft, envelopes: ReadonlyMap<EnvelopeId, Envelope>, isEdit: boolean, today: LocalDate): Rejection | null {

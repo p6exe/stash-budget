@@ -1,0 +1,292 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { StashDb } from './db.ts'
+import { createStore, RecordError, type Backup, type BudgetLoad } from './store.ts'
+import type { LocalDate } from './dates.ts'
+import { toAmount, toCents, type Amount } from './money.ts'
+import {
+  DEFAULT_SETTINGS,
+  READY,
+  newEnvelopeId,
+  newMovementId,
+  type EnvelopeDraft,
+  type EnvelopeId,
+  type MovementDraft,
+  type Rejection,
+  type Timestamp,
+} from './model.ts'
+
+const TODAY = '2026-12-11' as LocalDate
+const NOW = new Date(2026, 11, 11, 10, 0).getTime()
+const $ = (n: number): Amount => toAmount(toCents(n))!
+
+let names = 0
+let stash: StashDb
+let store: ReturnType<typeof createStore>
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+  stash = new StashDb(`test-${++names}`)
+  store = createStore(stash)
+})
+
+afterEach(async () => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  await stash.delete()
+})
+
+const groceries: EnvelopeDraft = { id: newEnvelopeId(), kind: 'variable', name: 'groceries', emoji: '🛒', monthlyTarget: $(30000) }
+const rent: EnvelopeDraft = { id: newEnvelopeId(), kind: 'fixed', name: 'rent', emoji: '🏠', bill: $(70142), dueDay: 31 }
+const fund: EnvelopeDraft = { id: newEnvelopeId(), kind: 'savings', name: 'emergency fund', emoji: '🚨', goal: $(500000), goalDate: '2027-06-11' as LocalDate }
+
+const income = (amount: number, date = TODAY): MovementDraft => ({ kind: 'income', id: newMovementId(), amount: $(amount), date, note: 'paycheck' })
+const stuff = (to: EnvelopeDraft, amount: number, date = TODAY): MovementDraft => ({ kind: 'stuff', id: newMovementId(), to: to.id, amount: $(amount), date, note: '' })
+const expense = (from: EnvelopeDraft, amount: number, date = TODAY): MovementDraft => ({ kind: 'expense', id: newMovementId(), from: from.id, amount: $(amount), date, note: '' })
+
+async function rejection(write: Promise<unknown>): Promise<Rejection> {
+  const error = await write.then(() => null, (e: unknown) => e)
+  expect(error).toBeInstanceOf(RecordError)
+  return (error as RecordError).rejection
+}
+
+async function withEnvelopes() {
+  for (const draft of [groceries, rent, fund]) await store.saveEnvelope(draft)
+}
+
+describe('opening', () => {
+  it('starts empty with default settings, at schema version 1', async () => {
+    expect(await store.load()).toEqual({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [] })
+    expect(stash.verno).toBe(1)
+    expect(stash.tables.map((t) => t.name).sort()).toEqual(['envelopes', 'movements', 'settings'])
+  })
+})
+
+describe('round trip', () => {
+  it('reads back every row after the database is closed and opened again', async () => {
+    await withEnvelopes()
+    const drafts: MovementDraft[] = [
+      income(200000),
+      stuff(groceries, 10000),
+      { kind: 'move', id: newMovementId(), from: groceries.id, to: READY, amount: $(500), date: TODAY, note: 'too much' },
+      expense(groceries, 4210),
+      { kind: 'refund', id: newMovementId(), to: groceries.id, amount: $(210), date: TODAY, note: '' },
+      expense(rent, 70142, '2026-12-31' as LocalDate),
+    ]
+    await store.record(TODAY, ...drafts)
+    await store.setRollover(false, TODAY)
+    stash.close()
+
+    const reopened = createStore(new StashDb(stash.name))
+    const loaded = await reopened.load()
+    expect(loaded.settings).toEqual({ ...DEFAULT_SETTINGS, rollover: [{ from: '2027-01', on: false }] })
+    expect(loaded.envelopes).toEqual(
+      expect.arrayContaining([
+        { ...groceries, order: 0, archived: false },
+        { ...rent, order: 0, archived: false },
+        { ...fund, order: 0, archived: false },
+      ]),
+    )
+    expect(loaded.envelopes).toHaveLength(3)
+    expect(loaded.movements).toEqual(expect.arrayContaining(drafts.map((draft) => ({ ...draft, recordedAt: NOW }))))
+    expect(loaded.movements).toHaveLength(drafts.length)
+  })
+})
+
+describe('record', () => {
+  it('writes a retried draft once, and an edit keeps its recorded time', async () => {
+    await withEnvelopes()
+    const draft = expense(groceries, 1000)
+    await store.record(TODAY, draft)
+    await store.record(TODAY, draft)
+    vi.setSystemTime(NOW + 60_000)
+    await store.record(TODAY, { ...draft, amount: $(1500) })
+    expect((await store.load()).movements).toEqual([{ ...draft, amount: 1500, recordedAt: NOW }])
+  })
+
+  it('writes nothing when any draft in a batch is rejected', async () => {
+    await withEnvelopes()
+    const ghost = { ...groceries, id: newEnvelopeId() }
+    const why = await rejection(store.record(TODAY, stuff(groceries, 100), stuff(ghost, 100)))
+    expect(why).toEqual({ reason: 'unknown-envelope', id: ghost.id })
+    expect((await store.load()).movements).toEqual([])
+  })
+
+  it('lets only income and expense be dated after today', async () => {
+    await withEnvelopes()
+    const tomorrow = '2026-12-12' as LocalDate
+    await store.record(TODAY, income(1000, tomorrow), expense(groceries, 100, tomorrow))
+    expect(await rejection(store.record(TODAY, stuff(groceries, 100, tomorrow)))).toEqual({ reason: 'future-date', kind: 'stuff' })
+    const move: MovementDraft = { kind: 'move', id: newMovementId(), from: groceries.id, to: READY, amount: $(1), date: tomorrow, note: '' }
+    expect(await rejection(store.record(TODAY, move))).toEqual({ reason: 'future-date', kind: 'move' })
+    expect((await store.load()).movements).toHaveLength(2)
+  })
+
+  it('refuses a move to the same envelope and the same id twice in one batch', async () => {
+    await withEnvelopes()
+    const move: MovementDraft = { kind: 'move', id: newMovementId(), from: groceries.id, to: groceries.id, amount: $(1), date: TODAY, note: '' }
+    expect(await rejection(store.record(TODAY, move))).toEqual({ reason: 'same-pot' })
+    const twice = income(100)
+    expect(await rejection(store.record(TODAY, twice, twice))).toEqual({ reason: 'duplicate-id', id: twice.id })
+  })
+
+  it('refuses new movements on an archived envelope but still allows editing old ones', async () => {
+    const old = expense(groceries, 100, '2026-11-02' as LocalDate)
+    await store.restoreBackup(backupOf({ envelopes: [{ ...groceries, order: 0, archived: true }], movements: [{ ...old, recordedAt: 1 as Timestamp }] }))
+    expect(await rejection(store.record(TODAY, expense(groceries, 100)))).toEqual({ reason: 'archived-envelope', id: groceries.id })
+    await store.record(TODAY, { ...old, note: 'fixed typo' })
+    expect((await store.load()).movements).toEqual([{ ...old, note: 'fixed typo', recordedAt: 1 }])
+  })
+})
+
+describe('remove', () => {
+  it('deletes a movement and its undo puts back the identical row', async () => {
+    await withEnvelopes()
+    const draft = expense(groceries, 4210)
+    await store.record(TODAY, draft)
+    const undo = await store.remove(draft.id)
+    expect((await store.load()).movements).toEqual([])
+    vi.setSystemTime(NOW + 60_000)
+    await undo()
+    await undo()
+    expect((await store.load()).movements).toEqual([{ ...draft, recordedAt: NOW }])
+  })
+})
+
+describe('saveEnvelope', () => {
+  it('puts a new envelope last in its kind and keeps order and archived on edit', async () => {
+    const fun: EnvelopeDraft = { id: newEnvelopeId(), kind: 'variable', name: '  fun money ', emoji: '🎉', monthlyTarget: null }
+    await withEnvelopes()
+    await store.saveEnvelope(fun)
+    await store.saveEnvelope(fun)
+    await store.saveEnvelope({ ...groceries, name: 'food' })
+    const rows = (await store.load()).envelopes
+    expect(rows.find((e) => e.id === fun.id)).toMatchObject({ name: 'fun money', order: 1 })
+    expect(rows.find((e) => e.id === groceries.id)).toMatchObject({ name: 'food', order: 0, archived: false })
+    expect(rows).toHaveLength(4)
+  })
+
+  it('refuses a blank name and a change of kind', async () => {
+    await withEnvelopes()
+    expect(await rejection(store.saveEnvelope({ ...groceries, id: newEnvelopeId(), name: '   ' }))).toEqual({ reason: 'blank-name' })
+    expect(await rejection(store.saveEnvelope({ ...rent, id: groceries.id }))).toEqual({ reason: 'kind-change' })
+  })
+})
+
+describe('payBill', () => {
+  it('pays the bill once however many times it is tapped', async () => {
+    await withEnvelopes()
+    await store.payBill(rent.id as EnvelopeId, TODAY)
+    await store.payBill(rent.id as EnvelopeId, TODAY)
+    const payments = (await store.load()).movements
+    expect(payments).toEqual([{ kind: 'expense', id: `pay:${rent.id}:2026-12`, from: rent.id, amount: 70142, date: TODAY, note: '', recordedAt: NOW }])
+  })
+
+  it('pays only what is still owed, and nothing once paid', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, expense(rent, 70000, '2026-12-01' as LocalDate))
+    await store.payBill(rent.id as EnvelopeId, TODAY)
+    const pay = (await store.load()).movements.find((m) => m.id.startsWith('pay:'))
+    expect(pay?.amount).toBe(142)
+    await store.payBill(rent.id as EnvelopeId, TODAY)
+    expect((await store.load()).movements).toHaveLength(2)
+  })
+
+  it('pays next month with a new id', async () => {
+    await withEnvelopes()
+    await store.payBill(rent.id as EnvelopeId, TODAY)
+    await store.payBill(rent.id as EnvelopeId, '2027-01-03' as LocalDate)
+    expect((await store.load()).movements.map((m) => m.id).sort()).toEqual([`pay:${rent.id}:2026-12`, `pay:${rent.id}:2027-01`])
+  })
+
+  it('refuses an envelope that is not a bill', async () => {
+    await withEnvelopes()
+    expect(await rejection(store.payBill(groceries.id as EnvelopeId, TODAY))).toEqual({ reason: 'not-a-bill', id: groceries.id })
+  })
+})
+
+describe('setRollover', () => {
+  it('records the toggle once, from next month', async () => {
+    await store.setRollover(false, TODAY)
+    await store.setRollover(false, TODAY)
+    expect((await store.load()).settings.rollover).toEqual([{ from: '2027-01', on: false }])
+    await store.setRollover(true, TODAY)
+    expect((await store.load()).settings).toEqual(DEFAULT_SETTINGS)
+  })
+})
+
+function backupOf(rows: Partial<Pick<Backup, 'envelopes' | 'movements' | 'settings'>>): Backup {
+  return { format: 'stash-backup', schema: 1, exportedAt: NOW as Timestamp, settings: DEFAULT_SETTINGS, envelopes: [], movements: [], ...rows }
+}
+
+describe('backup', () => {
+  it('restores by replacing everything, and exports exactly what is stored', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(999))
+    const backup = backupOf({
+      settings: { ...DEFAULT_SETTINGS, currency: 'EUR' },
+      envelopes: [{ ...fund, order: 0, archived: false }],
+      movements: [{ ...stuff(fund, 500), recordedAt: 7 as Timestamp }],
+    })
+    await store.restoreBackup(backup)
+    await store.restoreBackup(backup)
+    expect(await store.exportBackup()).toEqual(backup)
+  })
+
+  it('refuses a backup from another schema and keeps the data', async () => {
+    await withEnvelopes()
+    await expect(store.restoreBackup({ ...backupOf({}), schema: 2 })).rejects.toThrow()
+    expect((await store.load()).envelopes).toHaveLength(3)
+  })
+})
+
+describe('persistent storage', () => {
+  it('is requested once, after the first successful write, never at load or after a rejected write', async () => {
+    const persist = vi.fn(async () => true)
+    vi.stubGlobal('navigator', { storage: { persist } })
+    await store.load()
+    await rejection(store.record(TODAY, stuff(groceries, 100)))
+    expect(persist).not.toHaveBeenCalled()
+    await withEnvelopes()
+    await store.record(TODAY, income(100))
+    expect(persist).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not break a write where the browser has no storage API', async () => {
+    vi.stubGlobal('navigator', {})
+    await withEnvelopes()
+    expect((await store.load()).envelopes).toHaveLength(3)
+  })
+})
+
+describe('watch', () => {
+  const next = (loads: BudgetLoad[], count: number) => vi.waitFor(() => expect(loads.length).toBeGreaterThanOrEqual(count), { timeout: 2000 })
+
+  it('emits the snapshot, then a new one after every write', async () => {
+    vi.useRealTimers()
+    const loads: BudgetLoad[] = []
+    const stop = store.watch((load) => loads.push(load))
+    await next(loads, 1)
+    expect(loads[0]).toEqual({ status: 'ready', snapshot: { settings: DEFAULT_SETTINGS, envelopes: [], movements: [] } })
+    await store.saveEnvelope(groceries)
+    await next(loads, 2)
+    const last = loads.at(-1)!
+    expect(last.status === 'ready' && last.snapshot.envelopes.map((e) => e.name)).toEqual(['groceries'])
+    stop()
+  })
+
+  it('reports a database that cannot be opened instead of hanging', async () => {
+    vi.useRealTimers()
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open(stash.name, 50)
+      open.onsuccess = () => (open.result.close(), resolve())
+      open.onerror = () => reject(open.error)
+    })
+    const loads: BudgetLoad[] = []
+    const stop = store.watch((load) => loads.push(load))
+    await next(loads, 1)
+    expect(loads[0].status).toBe('failed')
+    stop()
+  })
+})

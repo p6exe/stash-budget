@@ -3,6 +3,42 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          { "name": "dexie", "message": "Storage stays inside src/budget/. Use useBudget() and store." },
+          { "name": "dexie-react-hooks", "message": "Storage stays inside src/budget/. Use useBudget() and store." }
+        ],
+        "patterns": [
+          { "group": ["**/budget/db", "**/budget/db.ts"], "message": "db.ts is private to src/budget/. Use useBudget() and store." },
+          { "group": ["**/budget/seed", "**/budget/seed.ts", "**/budget/dev", "**/budget/dev.ts"], "message": "The dev seed must never reach the production bundle. Only main.tsx loads dev.ts, behind import.meta.env.DEV." }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/budget/**"],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      "files": ["src/main.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "dexie", "message": "Storage stays inside src/budget/." },
+              { "name": "dexie-react-hooks", "message": "Storage stays inside src/budget/." }
+            ],
+            "patterns": [
+              { "group": ["**/budget/db", "**/budget/db.ts", "**/budget/seed", "**/budget/seed.ts"], "message": "Only dev.ts, behind import.meta.env.DEV." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
