@@ -52,7 +52,7 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 
 - **Two tabs and a center +.** Few tabs keep it calm. Reminders live in Overview (the "upcoming" card) and on fixed envelopes, so they don't need a tab of their own.
 - **(⋯) top right** opens Settings (section 2e).
-- The tab bar **floats** above the content with a soft shadow. The active tab gets a filled pill behind it in the accent color.
+- The tab bar **floats** above the content with a soft shadow. The active tab gets a soft accent-tinted pill behind it; the + is the one solid accent element.
 - Respect the iPhone **safe areas** (notch and home bar).
 - **Light and dark themes**, each with its own accent color: the screenshots show pink on cream in light mode and purple on near-black in dark mode. That's why palettes are built as `{ light, dark }` pairs (section 2e).
 
@@ -215,15 +215,17 @@ Settings opens as a sheet with these sections:
 
 ```ts
 palette = {
-  light: { accent: '#d6457a', accentSoft: '#f9dde6', bg: '#f8f5f2', surface: '#ffffff', text: '#1d1a19', muted: '#8a807c' },
-  dark:  { accent: '#b066d9', accentSoft: '#3a2546', bg: '#151110', surface: '#211c1a', text: '#f3eeec', muted: '#8f8581' },
+  light: { accent: '#d6457a', accentSoft: '#f9dde6', onAccent: '#ffffff', bg: '#f8f5f2', surface: '#ffffff', text: '#1d1a19', muted: '#766c68', line, shadow },
+  dark:  { accent: '#b066d9', accentSoft: '#3a2546', onAccent: '#1d1a19', bg: '#151110', surface: '#211c1a', text: '#f3eeec', muted: '#8f8581', line, shadow },
 }
 ```
 
 - **Presets:** "rose" (pink/cream), "grape" (purple/dark), "mint", "ocean", "sunset" and "mono".
 - **Custom:** the user picks the accent color, and the other shades are **generated from it** (soft tile tint, bar track, glow). That way one color choice always looks good.
 - A **contrast check** warns when text on the accent color would be hard to read, and switches the button text between white and black automatically.
-- Every color is a CSS variable, so changing the palette updates the whole app instantly.
+- Every color is a CSS variable, so changing the palette updates the whole app instantly. The token list and presets live in `src/theme/palette.ts` (above: rose light with grape dark, the default). The build bakes the default palette into `index.html`, so the first paint has the right colors.
+- Body and muted text must reach 4.5:1 on the background and surfaces; the accent is used only for large text, icons and fills, at 3:1 or more. A unit test checks every preset.
+- **Where the choice is stored:** appearance (mode and the preset or custom accent for each mode) lives in `localStorage`, owned by the theme module, not in the Dexie `settings` row. It must be known synchronously before the first paint, which an IndexedDB read can't do. Backup and restore (Phase 11) include it explicitly.
 
 ---
 
@@ -312,9 +314,9 @@ On iPhone, a PWA **cannot schedule a notification to fire later while the app is
 ## 6. Data model (IndexedDB tables)
 
 ```ts
-settings     { id: 'app', currency, themeMode: 'light'|'dark'|'system',
-               palette: { light: {...}, dark: {...} }, presetId,
-               weekStart, rollover, lastStuffedAt, lastBackupAt, pinHash? }
+settings     { id: 'app', currency, weekStart, rollover,
+               lastStuffedAt, lastBackupAt, pinHash? }
+               // appearance lives in localStorage, not here (see 2e)
 
 groups       { id, kind: 'variable'|'fixed'|'savings', name, order, collapsed }
 
