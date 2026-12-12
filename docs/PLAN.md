@@ -1,0 +1,435 @@
+# Envelope Budget PWA: Design & Build Plan
+
+A budget app for iPhone (and any phone) that uses the envelope method. It installs from Safari with **Add to Home Screen**. It has **no server**: all data lives on the device.
+
+> Working name: **Stash** (change it anytime). The layout follows the reference screenshots: envelope groups, a floating tab bar, a keypad sheet for adding money and a calendar overview. The name, palettes and visual details are our own.
+
+---
+
+## 1. Core idea (how the money flows)
+
+```
+ Income (+ → income)
+        │
+        ▼
+ ┌──────────────────┐   stuff / allocate   ┌──────────────┐
+ │  BUDGET CARD     │ ───────────────────► │  Envelopes   │ ── expense ──► Transactions
+ │ "Ready to Stuff" │ ◄─────────────────── │  variable    │
+ │  $ unallocated   │   un-stuff / return  │  fixed       │ ◄── move ──► other envelopes
+ └──────────────────┘                      │  savings     │
+                                           └──────────────┘
+```
+
+**Three envelope types**, as in the screenshots:
+
+| Type | Example | What's special |
+|---|---|---|
+| **Variable** | groceries, fun money, eating out | Money gets spent bit by bit; a progress bar shows how much is left |
+| **Fixed** | rent (dec 31), phone bill (dec 18) | Fixed amount + **due date**; the due date becomes an upcoming transaction and a reminder automatically |
+| **Savings** | emergency fund | **Goal amount + target date**; shows "$X saved of $Y goal · by date" |
+
+- **Envelope balance** = left over from last month + stuffed − spent ± moves.
+- The rule the app enforces: **every dollar gets a job.** When Ready to Stuff reaches $0, the whole budget is planned.
+
+---
+
+## 2. Screens & layout
+
+### Global layout
+
+```
+┌─────────────────────────────────┐
+│ stash                       (⋯) │  ← app name (bold display font) + settings button
+├─────────────────────────────────┤
+│                                 │
+│         (screen content)        │  ← scrolls under the floating tab bar
+│                                 │
+│   ╭───────────────────────────╮ │
+│   │ ✉ envelopes   (+)  ▮▮ overview│ ← floating pill tab bar; + is the big accent circle
+│   ╰───────────────────────────╯ │
+└─────────────────────────────────┘
+```
+
+- **Two tabs and a center +.** Few tabs keep it calm. Reminders live in Overview (the "upcoming" card) and on fixed envelopes, so they don't need a tab of their own.
+- **(⋯) top right** opens Settings (section 2e).
+- The tab bar **floats** above the content with a soft shadow. The active tab gets a filled pill behind it in the accent color.
+- Respect the iPhone **safe areas** (notch and home bar).
+- **Light and dark themes**, each with its own accent color: the screenshots show pink on cream in light mode and purple on near-black in dark mode. That's why palettes are built as `{ light, dark }` pairs (section 2e).
+
+### 2a. Envelopes screen (home)
+
+```
+┌─────────────────────────────────┐
+│ stash                       (⋯) │
+│ ╭─────────────────────────────╮ │
+│ │ READY TO STUFF              │ │  ← BUDGET CARD (replaces the plain "stuff now" button)
+│ │ $2,000.00                   │ │
+│ │ from 2 deposits this month  │ │
+│ │ [ + income ]  [ stuff ▸ ]   │ │
+│ │ ─────────────────────────── │ │
+│ │ $0.00 spent                 │ │  ← "spent since last stuffed" section
+│ │ since you last stuffed, dec 11│
+│ │ ▓▓▓▓▓▓▓▓▒▒▒▒▒▒▒▒▒▒░░░       │ │  ← stacked bar: variable | fixed | spent
+│ │ ● variable ● fixed ● spent  │ │
+│ ╰─────────────────────────────╯ │
+│                                 │
+│ variable envelopes     $600.00  │  ← group header + group total
+│ ┌──────────────┐┌──────────────┐│
+│ │🛒 groceries  ││🎉 fun money  ││  ← 2-column tiles
+│ │     $100.00  ││      $50.00  ││
+│ │ ▬▬▬▬▬▬▬▬▬▬▬  ││ ▬▬▬▬▬▬▬▬▬▬▬  ││  ← bar = amount left / amount stuffed
+│ └──────────────┘└──────────────┘│
+│ fixed envelopes        $788.92  │
+│ ┌──────────────┐┌──────────────┐│
+│ │🏠 rent       ││📱 phone bill ││
+│ │dec 31 $701.42││dec 18 $12.50 ││  ← due date bottom-left
+│ └──────────────┘└──────────────┘│
+│ savings envelopes        $0.00  │
+│ ┌─────────────────────────────┐ │
+│ │🚨 emergency fund  $0.00 saved│ │  ← full-width tile
+│ │ of $5,000 goal · by jun 2027 │ │
+│ │ ◔━━━━━━━━━━━━━━━━━━━━━━━━━━━ │ │  ← goal progress bar
+│ └─────────────────────────────┘ │
+│ [ + new envelope ]              │
+└─────────────────────────────────┘
+```
+
+**The budget card.** You asked for a card instead of the plain button, and this is it:
+- **When Ready to Stuff is more than $0,** the card leads with the amount and two buttons: **+ income** and **stuff ▸**. The card's border glows softly in the accent color to say "action needed".
+- **When everything is stuffed,** the amount shows "$0.00 · all stuffed ✓" and the card shrinks to its "spent since last stuffed" section.
+- **Stuff ▸** opens the Stuff sheet (2b).
+- **Tapping the amount** opens a breakdown: income this month, already stuffed, and money returned from envelopes.
+
+**Envelope tiles**
+- **Tap a tile** to open its detail sheet. It shows the balance, the bar, **Stuff / Expense / Move** buttons, the envelope's settings (target, due date, goal) and its transaction list.
+- **Long-press a tile** to edit, reorder (drag) or archive it.
+- Status at a glance:
+  - **Empty ($0):** muted tile with a grey bar, like "Eating Out" in the screenshot.
+  - **Low (under 20% left):** the bar turns amber.
+  - **Overspent:** the amount turns red with a "cover it" chip that pulls money from another envelope.
+  - **Fixed and fully funded:** a small ✓ next to the due date.
+- **Group headers** show each group's total and can be collapsed.
+
+### 2b. Stuff sheet (allocate money)
+
+```
+┌─────────────────────────────────┐
+│ ✕   stuff envelopes             │
+│     $2,000.00 left to stuff     │  ← live; turns red if you go over
+│ [fill to targets] [like last month] [split evenly] │
+│ VARIABLE                        │
+│ 🛒 groceries   target $300 [ 300 ]│
+│ 🎉 fun money   target $50  [  50 ]│
+│ FIXED                           │
+│ 🏠 rent  due dec 31  $701.42 [701.42]│ ← fixed envelopes prefill their bill amount
+│ SAVINGS                         │
+│ 🚨 emergency fund  needs $834/mo [ 200 ]│ ← goal ÷ months left
+│ [          stuff $1,251.42          ]   │
+└─────────────────────────────────┘
+```
+
+- **Tap an amount** to type it on the same keypad as the add sheet.
+- **Fill to targets:** fixed envelopes get their bill amount, variable envelopes their monthly target, and savings envelopes their "needs $X/mo" amount.
+
+### 2c. Add sheet (the + button)
+
+This copies the screenshot's flow because it's fast:
+
+```
+┌─────────────────────────────────┐
+│ (✕)  [ expense | move | income ] │  ← segmented control
+│                                 │
+│            $0.00                │  ← big amount, accent underline
+│                                 │
+│ [today] │ what was it for?      │  ← date chip + note
+│ chosen envelope                 │
+│ ┌─────────────────────────────┐ │
+│ │🛒 groceries        $100.00  │ │  ← tap to choose; shows the balance + bar
+│ └─────────────────────────────┘ │
+│        enter an amount          │  ← helper / validation text
+│ [        add transaction        ]│
+│ [1] [2] [3]                     │
+│ [4] [5] [6]                     │  ← custom keypad (no phone keyboard popping up)
+│ [7] [8] [9]                     │
+│ [⌫] [0] [done]                  │
+└─────────────────────────────────┘
+```
+
+- **expense:** amount, date, note, envelope. The envelope's bar shows the balance *after* this expense, live.
+- **move:** amount, **from** envelope → **to** envelope (or to/from Ready to Stuff).
+- **income:** amount, date and source. It goes straight into Ready to Stuff, with an optional "stuff now" button afterwards.
+- The keypad types cents automatically: typing `1 2 3 4` shows `$12.34`. Hold ⌫ to clear.
+- Choosing a future date makes the transaction **scheduled** (it shows as upcoming).
+- **Remembers the last envelope used**, so a second expense takes two taps.
+
+### 2d. Overview screen (month calendar)
+
+```
+┌─────────────────────────────────┐
+│ december 2026            ‹   ›  │  ← month switcher (also swipe left/right)
+│ ┌──────────────┐┌──────────────┐│
+│ │ [1✓] days    ││ [1•] upcoming││  ← two stat cards, tap to expand
+│ │ spend-free ⌃ ││ transactions⌃││
+│ └──────────────┘└──────────────┘│
+│ ┌─────────────────────────────┐ │
+│ │ su mo tu we th fr sa        │ │
+│ │        1  2  3  4  5        │ │  ← past days dimmed
+│ │  6  7  8  9 10 [11✓] 12     │ │  ← ✓ green = spend-free day
+│ │ 13 14 15 16 17  18•  19     │ │  ← • = something scheduled/due
+│ │ 20 21 22 23 [24] 25 26      │ │  ← today = filled accent
+│ │ 27 28 29 30 31              │ │
+│ └─────────────────────────────┘ │
+│ december totals                 │
+│ ┌──────────────┬──────────────┐ │
+│ │ ↙ money in   │ ↗ money out  │ │
+│ │ $2,000.00    │ $0.00        │ │
+│ └──────────────┴──────────────┘ │
+│ thu, dec 24              close  │  ← selected-day panel
+│ • groceries  −$42.10            │
+│ • phone bill due  $12.50 [pay]  │
+│ (or "nothing scheduled")        │
+│ ─ below the panel ─             │
+│ spending by envelope (donut)    │  ← our additions
+│ savings goals progress          │
+│ vs last month                   │
+└─────────────────────────────────┘
+```
+
+- **Days spend-free** (expanded): a streak count plus a list of the spend-free days. It's a fun motivator.
+- **Upcoming transactions** (expanded): fixed-envelope due dates, scheduled transactions and reminders, each with **pay** (records the expense) and **add to calendar**.
+- **Tap a day** to see everything on that day. The **+** button then defaults to that date.
+- **Below the screenshot's content** we add a spending-by-envelope donut, savings goal progress and a "vs last month" comparison.
+
+### 2e. Settings (⋯)
+
+Settings opens as a sheet with these sections:
+- **Appearance:** light, dark or follow the phone; palette presets; a custom accent color for each mode; a live preview tile.
+- **Envelopes:** manage groups, reorder, archived envelopes.
+- **Reminders:** default alert time and lead days; manage all reminders.
+- **Budget:** currency, week start, rollover on or off.
+- **Data:** backup to file, restore, CSV import, delete everything.
+- **Privacy:** PIN lock.
+- **About / install help**
+
+**How the palette system works:**
+
+```ts
+palette = {
+  light: { accent: '#d6457a', accentSoft: '#f9dde6', bg: '#f8f5f2', surface: '#ffffff', text: '#1d1a19', muted: '#8a807c' },
+  dark:  { accent: '#b066d9', accentSoft: '#3a2546', bg: '#151110', surface: '#211c1a', text: '#f3eeec', muted: '#8f8581' },
+}
+```
+
+- **Presets:** "rose" (pink/cream), "grape" (purple/dark), "mint", "ocean", "sunset" and "mono".
+- **Custom:** the user picks the accent color, and the other shades are **generated from it** (soft tile tint, bar track, glow). That way one color choice always looks good.
+- A **contrast check** warns when text on the accent color would be hard to read, and switches the button text between white and black automatically.
+- Every color is a CSS variable, so changing the palette updates the whole app instantly.
+
+---
+
+## 3. Feature list
+
+### Must-have (from your list)
+- [ ] Add income → Ready to Stuff
+- [ ] Variable, fixed (due date) and savings (goal + date) envelopes
+- [ ] Budget card with a stuff button that splits money across envelopes
+- [ ] Tap an envelope to stuff it, add an expense or move money
+- [ ] + sheet with expense, move and income
+- [ ] Month overview with calendar, spend-free days, upcoming transactions and money in/out
+- [ ] Settings behind (⋯)
+- [ ] Customizable palette for light and dark mode
+- [ ] Reminders with notifications (see section 5)
+- [ ] Everything stored on the device, with no server
+
+### Recommended extras
+| Feature | Why it helps |
+|---|---|
+| **Monthly rollover** | Unspent money carries into next month, so savings build up |
+| **Targets per envelope** + **fill to targets** | Budgeting a month takes one tap |
+| **"Like last month"** | Same idea, using last month's actual amounts |
+| **Cover overspending** | Fixes a negative envelope from another envelope |
+| **Recurring fixed bills** | Rent repeats monthly with no retyping |
+| **Spend-free streak** | Motivating, and already part of the overview design |
+| **Undo toast** | "Expense deleted · undo" instead of confirmation pop-ups |
+| **Backup & restore (JSON)** | The only safety net when there's no server (essential) |
+| **CSV import** | Load bank transactions without typing |
+| **Search transactions** | "How much did I spend at Target?" |
+| **Onboarding** | Currency → first income → pick starter envelopes |
+| **Starter envelope templates** | groceries, eating out, fun money, rent, phone, emergency fund |
+| **PIN lock** | Financial data on a shared phone |
+| **Celebrations** | Confetti when a savings goal or a fully stuffed month is reached |
+
+### Later / maybe
+- Split one transaction across envelopes
+- Payee memory ("Shell" → gas)
+- Yearly report
+- Sinking funds (yearly bills saved monthly)
+
+---
+
+## 4. Tech stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Build tool | **Vite** | Fast, simple, free |
+| UI | **React + TypeScript** | Large community, and the skills carry over to React Native later |
+| Storage | **IndexedDB through Dexie.js** | A real database in the browser that keeps data offline |
+| PWA | **vite-plugin-pwa** | Service worker + manifest (offline + installable) |
+| Animation | **CSS transitions** (+ Framer Motion for sheets, optional) | Smooth bottom sheets and tab changes |
+| Charts | Hand-made SVG (donut, bars) | Tiny and fully themeable |
+| Fonts | Free Google Fonts: a heavy rounded display font for the logo and big numbers (e.g. *Nunito Black*), a clean sans for text, a monospace for small labels (e.g. *JetBrains Mono*) | The mix of rounded bold, clean sans and mono labels gives the friendly look of the screenshots |
+| Styling | **CSS variables** + CSS modules | Instant theming |
+| Hosting | **GitHub Pages** or **Netlify** (free) | Only serves the app files; never sees any data |
+
+**Money rule:** store all amounts as **whole cents** (integers), for example `$701.42 → 70142`. That avoids floating-point bugs.
+
+**Text style:** lowercase, friendly labels ("variable envelopes", "what was it for?"), matching the screenshots' tone.
+
+---
+
+## 5. Important iPhone limitations (and how to handle them)
+
+### Notifications without a server
+On iPhone, a PWA **cannot schedule a notification to fire later while the app is closed** unless a server sends a push. The plan:
+
+1. **Add to Calendar (main approach):** every reminder and every fixed-envelope due date has an **"add to calendar"** button that downloads a `.ics` file with the repeat rule and an alert time. iPhone Calendar then sends **real notifications**. No server is involved.
+2. **In-app alerts:** when the app opens, the upcoming card shows due and overdue items and the Home Screen **badge** shows the count.
+3. **Optional later:** a tiny free push server (e.g. a Cloudflare Worker on a schedule) for true push notifications. It breaks the "no server" rule, so leave it out unless wanted.
+
+**Reminder options the user can choose:** the date, the **time**, a repeat (none, weekly, every 2 weeks, monthly, yearly), how early to alert (same day, 1, 3 or 7 days before) and an optional linked envelope and amount.
+
+### Data safety
+- Data lives only in that Home Screen app. **Deleting the app deletes the data.**
+- Ask the browser to keep the data permanently (`navigator.storage.persist()`).
+- Backup to a `.json` file (Files or iCloud Drive) and restore from it, plus a "back up?" reminder every 2 weeks.
+
+### Other limits
+- No Face ID (use a PIN) and no vibration feedback on iOS web.
+- The app must be opened from the **Home Screen icon** for full-screen mode, the badge and offline use.
+
+---
+
+## 6. Data model (IndexedDB tables)
+
+```ts
+settings     { id: 'app', currency, themeMode: 'light'|'dark'|'system',
+               palette: { light: {...}, dark: {...} }, presetId,
+               weekStart, rollover, lastStuffedAt, lastBackupAt, pinHash? }
+
+groups       { id, kind: 'variable'|'fixed'|'savings', name, order, collapsed }
+
+envelopes    { id, groupId, kind: 'variable'|'fixed'|'savings', name, emoji,
+               monthlyTarget?,                       // variable
+               billAmount?, dueDay?, repeat?,        // fixed
+               goalAmount?, goalDate?,               // savings
+               order, archived }
+
+incomes      { id, date, amount, source, note }                       // → ready to stuff
+
+allocations  { id, date, month: '2026-12', envelopeId, amount }      // stuffing (− = return)
+
+transfers    { id, date, fromEnvelopeId | 'ready', toEnvelopeId | 'ready', amount, note }
+
+transactions { id, date, envelopeId, amount, note, kind: 'expense'|'refund',
+               status: 'posted'|'scheduled', reminderId? }
+
+reminders    { id, title, amount?, envelopeId?, date, time, repeat, leadDays, active, lastDoneAt? }
+```
+
+**Derived values** are calculated, never stored, so they can't drift:
+- `readyToStuff` = all income − all allocations ± transfers involving 'ready'
+- `envelopeBalance(env, month)` = carryover + allocations ± transfers − expenses + refunds
+- `spentSinceLastStuff` = expenses dated after `settings.lastStuffedAt`, split into variable and fixed for the stacked bar
+- `isSpendFree(day)` = no posted expenses on that day (past days only)
+- `savingsNeededPerMonth` = (goal − saved) ÷ months until goalDate
+
+---
+
+## 7. Build phases (step by step)
+
+Each phase ends with something that runs on a phone.
+
+### Phase 0: Project setup
+- Install Node.js; create a Vite + React + TypeScript project; push it to GitHub; automatic deploys to GitHub Pages or Netlify.
+- ✅ **Done when:** a "hello" page opens on the iPhone from a real URL.
+
+### Phase 1: App shell & theme system
+- Header (name + ⋯), floating pill tab bar with the + button, switching between the Envelopes and Overview screens.
+- CSS-variable theme with **light and dark** modes and 2 presets (rose and grape); the fonts loaded.
+- Safe areas, mobile sizing, content scrolling under the tab bar.
+- ✅ **Done when:** it looks and feels like the screenshots' frame on your phone, in both light and dark mode.
+
+### Phase 2: Data layer
+- Dexie tables, money helpers (cents ↔ "$1,234.56"), and the derived-value functions above, with unit tests (Vitest).
+- Seed data matching the screenshots, for development.
+- ✅ **Done when:** the tests pass and data survives a reload.
+
+### Phase 3: Envelopes screen
+- Group sections with totals; variable and fixed tiles in 2 columns; full-width savings tiles; progress bars; empty, low and overspent states.
+- Create and edit an envelope (kind, emoji, name, target, bill amount and due day, goal and date); reorder; archive.
+- ✅ **Done when:** you can rebuild the screenshot's envelope list in the app.
+
+### Phase 4: + sheet (expense / move / income)
+- Full-screen sheet, segmented control, big amount, custom keypad, date chip, note, envelope picker with a live balance bar.
+- Income → Ready to Stuff; move between envelopes; future dates → scheduled.
+- ✅ **Done when:** you can log real spending in a few taps.
+
+### Phase 5: Budget card & stuffing
+- Budget card (Ready to Stuff, + income, stuff ▸, spent since last stuffed with the stacked bar).
+- Stuff sheet with live remaining, **fill to targets**, **like last month**, **split evenly**.
+- Envelope detail sheet (stuff, expense, move, history, cover overspending).
+- ✅ **Done when:** money flows income → card → envelopes → expenses and every number adds up.
+
+### Phase 6: Months & rollover
+- Month logic, rollover of leftovers, recurring fixed bills resetting each month.
+- ✅ **Done when:** January shows December's leftovers and the new rent due date.
+
+### Phase 7: Overview screen
+- Month switcher, calendar grid with spend-free ✓, scheduled • and today markers.
+- Spend-free and upcoming stat cards (expandable), money in/out totals, selected-day panel with **pay**.
+- Donut by envelope, savings progress, vs last month.
+- ✅ **Done when:** the overview matches the screenshot and tapping days works.
+
+### Phase 8: Savings envelopes
+- Goal progress, "needs $X/mo", celebration at 100%, savings included in fill to targets.
+- ✅ **Done when:** the emergency fund tile shows correct progress and pace.
+
+### Phase 9: Settings & custom palettes
+- Settings sheet behind ⋯; appearance with all presets, a custom accent color for each mode with generated shades, contrast check and live preview.
+- Currency, week start, rollover toggle.
+- ✅ **Done when:** picking a color changes the whole app instantly and stays after a restart.
+
+### Phase 10: Reminders
+- Reminder form (time, repeat, lead days, envelope, amount); fixed envelopes create theirs automatically.
+- **Add to calendar** (.ics), upcoming list, Home Screen badge, **pay** → expense.
+- ✅ **Done when:** the phone bill reminder shows up as a real iPhone Calendar alert.
+
+### Phase 11: PWA install, offline & backup
+- Manifest, icons, splash screen, service worker (works fully offline).
+- An "add to home screen" guide that appears when the app is opened in a Safari tab.
+- Backup and restore as JSON, persistent storage, backup nudge; optional CSV import and PIN lock.
+- ✅ **Done when:** it works in airplane mode and a backup restores perfectly.
+
+### Phase 12: Polish & sharing
+- Onboarding, sheet and tab animations, confetti, undo toasts.
+- Accessibility: large text, VoiceOver labels, 44px tap targets, never color alone.
+- Real iPhone test pass; send your friend the link and install steps.
+- ✅ **Done when:** your friend installs it and sets up a budget without help.
+
+---
+
+## 8. UX principles to stick to
+1. **Big number first:** every screen leads with the number that matters most.
+2. **Two taps to log an expense:** + → amount → done (the last envelope is remembered).
+3. **Never a dead end:** every empty screen says what to do next.
+4. **Forgiving:** undo instead of "are you sure?" (except for deleting everything).
+5. **Thumb zone:** main actions sit in the bottom half (tab bar, keypad, sheet buttons).
+6. **Color plus text:** status always has words too ("overspent", "due dec 18").
+7. **Calm, friendly tone:** lowercase labels, soft rounded cards, one accent color.
+
+---
+
+## 9. Open questions
+- Should the budget follow calendar months or paychecks (e.g. every 2 weeks)? Assumed: calendar months, plus the "since you last stuffed" view for paycheck-style budgeting.
+- Single currency only? Assumed: yes.
+- Should a **credit card** envelope be special? The screenshot uses a variable envelope for it, which works as "money set aside to pay the card". Assumed: no special handling.

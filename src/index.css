@@ -1,0 +1,48 @@
+/* Theme tokens. Phase 1 replaces these with the full palette system (see docs/PLAN.md). */
+:root {
+  --accent: #d6457a;
+  --bg: #f8f5f2;
+  --surface: #ffffff;
+  --text: #1d1a19;
+  --muted: #8a807c;
+
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #b066d9;
+    --bg: #151110;
+    --surface: #211c1a;
+    --text: #f3eeec;
+    --muted: #8f8581;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.placeholder {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+}
+
+.placeholder h1 {
+  margin: 0;
+  font-size: 3rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.placeholder p {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
