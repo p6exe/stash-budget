@@ -2,6 +2,7 @@
 // never shows as a field. Nothing is checked while typing; save checks every field, marks each
 // bad one and moves focus to the first.
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { addDays } from '../budget/dates.ts'
 import { currencySymbol } from '../budget/money.ts'
 import { newEnvelopeId, type Envelope, type EnvelopeKind } from '../budget/model.ts'
@@ -55,15 +56,16 @@ function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: Envelop
     if (saving) return
     const result = readForm(kind, id, values, { today: budget.today, original })
     if (!result.ok) {
-      setErrors(result.errors)
-      if (result.first === 'emoji') setPicking(true)
-      // After the re-render, so a just-opened emoji picker exists to focus into. Centered, so the
-      // field's error line stays clear of the sticky save button.
-      requestAnimationFrame(() => {
-        const input = document.getElementById(result.first === 'emoji' ? `${formId}-other-emoji` : fieldId(result.first))
-        input?.focus({ preventScroll: true })
-        input?.parentElement?.scrollIntoView({ block: 'center' })
+      // Rendered synchronously so the errors and the focus move arrive together, and a
+      // just-opened emoji picker exists to focus into.
+      flushSync(() => {
+        setErrors(result.errors)
+        if (result.first === 'emoji') setPicking(true)
       })
+      const input = document.getElementById(result.first === 'emoji' ? `${formId}-other-emoji` : fieldId(result.first))
+      input?.focus({ preventScroll: true })
+      // Centered, so the field's error line stays clear of the sticky save button.
+      input?.parentElement?.scrollIntoView({ block: 'center' })
       return
     }
     setSaving(true)
