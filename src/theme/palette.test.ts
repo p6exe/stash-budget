@@ -20,6 +20,13 @@ describe('every preset side meets the contrast floor', () => {
     expect(contrast(t.accent, t.accentSoft)).toBeGreaterThanOrEqual(3)
   })
 
+  it.each(sides)('$preset $scheme: warn and danger read as text on every ground a tile uses, and show as a fill on the bar track', ({ t }) => {
+    for (const tone of [t.warn, t.danger]) {
+      for (const ground of [t.bg, t.surface, t.accentSoft]) expect(contrast(tone, ground)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(tone, t.line)).toBeGreaterThanOrEqual(3)
+    }
+  })
+
   it.each(sides)('$preset $scheme: onAccent is the better of white and ink, and reaches 3:1', ({ t }) => {
     const best = Math.max(contrast('#ffffff', t.accent), contrast('#1d1a19', t.accent))
     expect(contrast(t.onAccent, t.accent)).toBe(best)

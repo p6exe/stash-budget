@@ -11,6 +11,8 @@ export const TOKENS = [
   'muted', //      secondary text, inactive tab labels
   'line', //       hairlines
   'shadow', //     shadow color, with alpha
+  'warn', //       "low": a bar fill and its word
+  'danger', //     "overspent" and "overdue": words and red amounts
 ] as const
 
 export type Token = (typeof TOKENS)[number]
@@ -33,6 +35,8 @@ export const PRESETS = {
       muted: '#766c68',
       line: '#ebe4df',
       shadow: '#1d1a1924',
+      warn: '#8f5a00',
+      danger: '#b8322a',
     },
     dark: {
       accent: '#e0628f',
@@ -44,6 +48,8 @@ export const PRESETS = {
       muted: '#8f8581',
       line: '#2e2725',
       shadow: '#00000066',
+      warn: '#e3a33b',
+      danger: '#ff7b6b',
     },
   },
   grape: {
@@ -57,6 +63,8 @@ export const PRESETS = {
       muted: '#6f6878',
       line: '#e6e0ec',
       shadow: '#1b182024',
+      warn: '#8f5a00',
+      danger: '#b8322a',
     },
     dark: {
       accent: '#b066d9',
@@ -68,6 +76,8 @@ export const PRESETS = {
       muted: '#8f8581',
       line: '#2e2725',
       shadow: '#00000066',
+      warn: '#e3a33b',
+      danger: '#ff7b6b',
     },
   },
 } as const satisfies Record<string, Palette>
