@@ -1,13 +1,13 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 1 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 2 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
 - `npm install` has run and Playwright's WebKit and Chromium are installed.
 - An instance started by this harness: `npm run verify -s -- launch` (preview mode, `http://localhost:4199/stash-budget/`).
 - `npm run verify -s -- doctor` prints `HEALTHY` and `"stale": false`.
-- Every journey starts with empty storage (a fresh browser context). There is no seed data and no login.
+- Every journey starts with empty storage (a fresh browser context). There is no login. Preview has no seed data; a dev instance loads the screenshots' budget from `/stash-budget/?seed` (arrangement only, see [storage](./storage.md)).
 - Never drive an instance this harness did not start.
 
 ## Driving conventions
@@ -43,3 +43,4 @@ Keep implementation details out. Name only user paths, stable handles, required 
 - [Sheets](./sheets.md) covers the add and settings sheets: opening, closing, focus and the one-sheet rule.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.
 - [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.
+- [On-device storage](./storage.md) covers the IndexedDB database opening online and offline, and the dev seed staying out of production.

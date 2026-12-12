@@ -20,7 +20,7 @@ npm run verify -s -- launch --port 4300    # pick another port
 - Use **preview** (the default) for proofs: it is the same bundle GitHub Pages serves, service worker included. Use **dev** only for quick looks while coding.
 - Launch rebuilds, starts the server detached, and waits until the page answers with `<title>Stash</title>`. It prints `READY <url> (mode=…, pid=…, commit=…)` when the app is usable. Anything else is a failure; the server log path is printed.
 - It refuses to start if this harness already has an instance running, or if the port already serves something it did not start. Never drive a server you did not launch.
-- There is no seed data and no login. Every `run` uses a fresh browser context, so IndexedDB starts empty on every journey. Two runs can share one instance safely.
+- There is no login. Every `run` uses a fresh browser context, so IndexedDB starts empty on every journey. Two runs can share one instance safely. A dev instance loads the screenshots' budget from `/stash-budget/?seed`; use it only to arrange state, never as the proof (see `features/storage.md`).
 - Requires `npm install` and the Playwright browsers. If a run says a browser is missing: `npx playwright install webkit chromium`.
 
 ## Doctor
