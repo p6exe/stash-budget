@@ -62,22 +62,3 @@ button {
     scroll-behavior: auto !important;
   }
 }
-.placeholder {
-  min-height: 100svh;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
-}
-
-.placeholder h1 {
-  margin: 0;
-  font-size: 3rem;
-  font-weight: 900;
-  color: var(--accent);
-}
-
-.placeholder p {
-  margin: 8px 0 0;
-  color: var(--muted);
-}

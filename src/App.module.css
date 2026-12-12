@@ -1,0 +1,33 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + var(--page-pad)) 12px
+    calc(var(--safe-left) + var(--page-pad));
+}
+
+.logo {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 2.125rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.round {
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 2px 8px var(--shadow);
+}
+
+.main {
+  padding: 4px calc(var(--safe-right) + var(--page-pad)) var(--content-bottom) calc(var(--safe-left) + var(--page-pad));
+}

@@ -1,0 +1,42 @@
+// Feature: tabs (see ../features/tabs.md)
+// Tapping a tab switches screens, keeps the tab across a reload and never adds history entries.
+export default async function ({ page, context, url, shot, aria, check, log }) {
+  await page.goto(url)
+  const nav = page.getByRole('navigation', { name: 'main' })
+  const envelopes = nav.getByRole('link', { name: 'envelopes' })
+  const overview = nav.getByRole('link', { name: 'overview' })
+  await envelopes.waitFor()
+  const startLength = await page.evaluate(() => history.length)
+  await shot('envelopes')
+
+  await overview.click()
+  await page.getByRole('heading', { name: 'nothing to show yet' }).waitFor()
+  check((await overview.getAttribute('aria-current')) === 'page', 'overview is current after tapping it')
+  check((await envelopes.getAttribute('aria-current')) === null, 'envelopes is no longer current')
+  check(!(await page.getByRole('heading', { name: 'no envelopes yet' }).isVisible()), 'envelopes screen is gone')
+  check((await page.evaluate(() => location.hash)) === '#overview', 'URL hash is #overview')
+  check((await page.evaluate(() => history.length)) === startLength, 'switching tabs added no history entry')
+  await page.waitForFunction(() => document.getAnimations().length === 0)
+  await aria('overview')
+  await shot('overview')
+
+  await page.reload()
+  await page.getByRole('heading', { name: 'nothing to show yet' }).waitFor()
+  check((await overview.getAttribute('aria-current')) === 'page', 'overview is still current after a reload')
+
+  await envelopes.click()
+  await page.getByRole('heading', { name: 'no envelopes yet' }).waitFor()
+  check((await envelopes.getAttribute('aria-current')) === 'page', 'envelopes is current again')
+  check(!page.url().includes('#'), `URL has no hash on the default tab (${page.url()})`)
+  check((await page.evaluate(() => history.length)) === startLength, 'history length is unchanged after switching back')
+
+  const fresh = await context.newPage()
+  const shows = (heading) => fresh.getByRole('heading', { name: heading }).waitFor({ timeout: 5000 }).then(() => true, () => false)
+  await fresh.goto(url)
+  check(await shows('no envelopes yet'), 'a fresh launch at the start URL opens envelopes')
+  await fresh.goto(url + '#overview')
+  check(await shows('nothing to show yet'), 'deep link #overview opens overview')
+  await fresh.goto(url + '#nope')
+  check(await shows('no envelopes yet'), 'an unknown hash falls back to envelopes')
+  log(`final fresh-page URL ${fresh.url()}`)
+}

@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 0 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 1 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -38,6 +38,7 @@ Keep implementation details out. Name only user paths, stable handles, required 
 
 ## Features
 
-- [Home screen](./home.md) covers opening the app on a phone-sized screen.
+- [App shell](./shell.md) covers opening the app: header, floating tab bar, empty state, targets, safe areas and focus.
+- [Tabs](./tabs.md) covers switching between envelopes and overview, reload and history behavior.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.
 - [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.

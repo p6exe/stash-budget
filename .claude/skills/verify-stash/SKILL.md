@@ -36,7 +36,7 @@ Read-only. Prints the instance record and `HEALTHY`, or `UNHEALTHY` with reasons
 A journey is a small ES module that acts like a user. Run one with:
 
 ```powershell
-npm run verify -s -- run .claude/skills/verify-stash/journeys/home.mjs
+npm run verify -s -- run .claude/skills/verify-stash/journeys/shell.mjs
 npm run verify -s -- run <journey.mjs> --color-scheme dark
 npm run verify -s -- run <journey.mjs> --browser chromium --device "Pixel 7"
 ```

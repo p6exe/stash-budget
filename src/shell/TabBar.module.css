@@ -1,0 +1,56 @@
+.bar {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--safe-bottom) + var(--tabbar-gap));
+  inline-size: min(100% - 2 * var(--page-pad) - var(--safe-left) - var(--safe-right), 400px);
+  block-size: var(--tabbar-height);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: 0 10px 30px var(--shadow);
+}
+
+.tab {
+  block-size: 100%;
+  min-block-size: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+/* A soft pill keeps the + the one loud element on screen. */
+.tab[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.tab[aria-current='page'] svg {
+  color: var(--accent);
+}
+
+.add {
+  inline-size: 56px;
+  block-size: 56px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 6px 16px var(--shadow);
+}
