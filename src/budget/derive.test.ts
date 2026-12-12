@@ -20,7 +20,7 @@ const mk = (s: string) => s as MonthKey
 const $ = (n: number): Amount => toAmount(toCents(n))!
 const id = (s: string) => s as EnvelopeId
 
-const base = { emoji: '✉️', archived: false }
+const base = { emoji: '✉️', archived: false, createdOn: d('2026-01-01') }
 const groceries: Envelope = { ...base, id: id('groceries'), name: 'groceries', order: 0, kind: 'variable', monthlyTarget: $(30000) }
 const fun: Envelope = { ...base, id: id('fun'), name: 'fun money', order: 1, kind: 'variable', monthlyTarget: null }
 const rent: Envelope = { ...base, id: id('rent'), name: 'rent', order: 0, kind: 'fixed', bill: $(70142), dueDay: 31 }
@@ -286,11 +286,47 @@ describe('fixed envelopes and upcoming', () => {
     const funded = ledger.at('2027-02-10').envelope(rent.id) as FixedView
     expect(funded.due).toBe('2027-02-28')
     expect(funded.owed).toBe(70142)
-    expect(funded.funded).toBe(true)
+    expect(funded.billStatus).toBe('funded')
     ledger.expense('2027-02-12', rent, 70142)
     const paid = ledger.at('2027-02-12').envelope(rent.id) as FixedView
     expect(paid.owed).toBe(0)
-    expect(paid.funded).toBe(false)
+    expect(paid.billStatus).toBe('paid')
+  })
+
+  it('is upcoming until covered, and overdue once the due day passes unpaid, funded or not', () => {
+    const ledger = book().income('2026-12-01', 100000).stuff('2026-12-01', phone, 1000)
+    const status = (today: string) => (ledger.at(today).envelope(phone.id) as FixedView).billStatus
+    expect(status('2026-12-18')).toBe('upcoming')
+    ledger.stuff('2026-12-02', phone, 250)
+    expect(status('2026-12-18')).toBe('funded')
+    expect(status('2026-12-19')).toBe('overdue')
+  })
+
+  describe('a bill made after its due day', () => {
+    const late: Envelope = { ...phone, createdOn: d('2026-12-20') }
+
+    it('first owes next month: not overdue, not in this month\'s upcoming, in next month\'s', () => {
+      const b = book([late]).at('2026-12-20')
+      expect(b.envelope(late.id)).toMatchObject({ due: '2027-01-18', owed: 1250, billStatus: 'upcoming' })
+      expect(b.month(mk('2026-12')).upcoming).toEqual([])
+      expect(b.month(mk('2027-01')).upcoming).toEqual([expect.objectContaining({ kind: 'bill', date: '2027-01-18', amount: 1250, overdue: false })])
+    })
+
+    it('counts as funded toward that first bill, and an early expense does not pay it', () => {
+      const b = book([late]).income('2026-12-20', 5000).stuff('2026-12-20', late, 1250).expense('2026-12-21', late, 500).at('2026-12-22')
+      expect(b.envelope(late.id)).toMatchObject({ due: '2027-01-18', owed: 1250, balance: 750, billStatus: 'upcoming' })
+    })
+
+    it('is overdue once that first due day passes unpaid', () => {
+      expect(book([late]).at('2027-01-19').envelope(late.id)).toMatchObject({ due: '2027-01-18', billStatus: 'overdue' })
+    })
+  })
+
+  it('owes from the month it was made when made on or before its due day', () => {
+    const made = (createdOn: string, dueDay: 18 | 31) => (book([{ ...phone, dueDay, createdOn: d(createdOn) }]).at(createdOn).envelope(phone.id) as FixedView).due
+    expect(made('2026-12-18', 18)).toBe('2026-12-18')
+    expect(made('2026-12-10', 18)).toBe('2026-12-18')
+    expect(made('2027-02-28', 31)).toBe('2027-02-28')
   })
 
   it('lists unpaid bills and scheduled movements by date, marking bills already due as overdue', () => {

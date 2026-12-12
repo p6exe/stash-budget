@@ -1,11 +1,12 @@
 // The Dexie database, private to src/budget/ (a lint rule fails any import from outside).
 // Rows are the domain types from model.ts; the only storage-only shape is the settings key.
-import Dexie, { type Table } from 'dexie'
-import type { Envelope, EnvelopeId, Movement, MovementId, Settings } from './model.ts'
+import Dexie, { type Table, type Transaction } from 'dexie'
+import { localDateOf, type LocalDate } from './dates.ts'
+import { flowOf, isEnvelopeId, type Envelope, type EnvelopeId, type Movement, type MovementId, type Settings } from './model.ts'
 
 export const DB_NAME = 'stash'
-/** Backups carry it. Never edit version(1) once shipped: add version(2) with an upgrade. */
-export const SCHEMA_VERSION = 1
+/** Backups carry it. Never edit a shipped version(n): add version(n + 1) with an upgrade. */
+export const SCHEMA_VERSION = 2
 
 export type SettingsRow = Settings & { readonly id: 'app' }
 
@@ -17,8 +18,33 @@ export class StashDb extends Dexie {
   constructor(name: string = DB_NAME) {
     super(name)
     // Keys only: every read loads a whole table and derive.ts indexes it in memory.
-    this.version(SCHEMA_VERSION).stores({ envelopes: 'id', movements: 'id', settings: 'id' })
+    this.version(1).stores({ envelopes: 'id', movements: 'id', settings: 'id' })
+    this.version(2).stores({ envelopes: 'id', movements: 'id', settings: 'id' }).upgrade(backfillCreatedOn)
   }
+}
+
+/**
+ * Schema 2 adds Envelope.createdOn. An existing envelope gets the date of the first movement
+ * that names it, so money stuffed into rent on dec 11 still says rent existed on dec 11, else
+ * the upgrade day. Rows that already have one are left alone.
+ */
+async function backfillCreatedOn(tx: Transaction): Promise<void> {
+  const first = new Map<EnvelopeId, LocalDate>()
+  for (const m of (await tx.table('movements').toArray()) as Movement[]) {
+    const { from, to } = flowOf(m)
+    for (const account of [from, to]) {
+      if (!isEnvelopeId(account)) continue
+      const seen = first.get(account)
+      if (!seen || m.date < seen) first.set(account, m.date)
+    }
+  }
+  const today = localDateOf(new Date())
+  await tx
+    .table('envelopes')
+    .toCollection()
+    .modify((e: { id: EnvelopeId; createdOn?: LocalDate }) => {
+      e.createdOn ??= first.get(e.id) ?? today
+    })
 }
 
 export const db = new StashDb()

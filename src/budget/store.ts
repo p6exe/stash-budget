@@ -111,15 +111,19 @@ export function createStore(stash: StashDb) {
         }
       }),
 
-    /** Create or edit an envelope. A new one goes last in its kind; the kind never changes. */
-    saveEnvelope: (draft: EnvelopeDraft) =>
+    /**
+     * Create or edit an envelope. A new one goes last in its kind and is made `today`; an edit
+     * keeps its place, archived state and creation day. The kind never changes.
+     */
+    saveEnvelope: (draft: EnvelopeDraft, today: LocalDate) =>
       write(async () => {
         const existing = await stash.envelopes.get(draft.id)
         const rejection = checkEnvelope(draft, existing)
         if (rejection) throw new RecordError(rejection)
         const siblings = await stash.envelopes.filter((e) => e.kind === draft.kind).toArray()
         const order = existing?.order ?? Math.max(-1, ...siblings.map((e) => e.order)) + 1
-        await stash.envelopes.put({ ...draft, name: draft.name.trim(), order, archived: existing?.archived ?? false } as Envelope)
+        const stored = { order, archived: existing?.archived ?? false, createdOn: existing?.createdOn ?? today }
+        await stash.envelopes.put({ ...draft, name: draft.name.trim(), ...stored } as Envelope)
       }),
 
     /**

@@ -4,7 +4,7 @@
 export const meta = { mode: 'preview' }
 
 // Dexie stores schema version n as IndexedDB version n × 10.
-const SCHEMA_1 = 10
+const SCHEMA_2 = 20
 const SEED_MARKER = 'stash-dev-seed'
 
 const readStash = (page) =>
@@ -43,7 +43,7 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
   await empty().waitFor()
   const online = await readStash(page)
   log(`database online: ${JSON.stringify(online)}`)
-  check(online?.version === SCHEMA_1, 'the app opened the "stash" database at schema version 1')
+  check(online?.version === SCHEMA_2, 'the app opened the "stash" database at schema version 2')
   check(JSON.stringify(online?.stores) === JSON.stringify(['envelopes', 'movements', 'settings']), 'it has the envelopes, movements and settings stores')
   check(Object.values(online?.counts ?? {}).every((n) => n === 0), 'a first launch starts with no data')
   await shot('online')
@@ -57,7 +57,7 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
   await empty().waitFor({ timeout: 5000 })
   const offline = await readStash(page)
   log(`database offline: ${JSON.stringify(offline)}`)
-  check(offline?.version === SCHEMA_1, 'offline launch opens the same database, still schema version 1')
+  check(offline?.version === SCHEMA_2, 'offline launch opens the same database, still schema version 2')
   check(await page.getByRole('navigation', { name: 'main' }).isVisible(), 'the shell renders offline, not the storage error')
   await shot('offline')
   await context.setOffline(false)

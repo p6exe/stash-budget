@@ -27,7 +27,7 @@ describe('dev seed', () => {
       ['eating out', 0],
     ])
     expect(b.envelope(seedId('eating-out'))!.status).toBe('empty')
-    expect(b.envelope(seedId('rent'))).toMatchObject({ due: '2026-12-31', funded: true })
+    expect(b.envelope(seedId('rent'))).toMatchObject({ due: '2026-12-31', billStatus: 'funded' })
     expect(b.envelope(seedId('phone-bill'))).toMatchObject({ due: '2026-12-18', owed: 1250 })
     const fund = b.envelope(seedId('emergency-fund')) as SavingsView
     expect(fund.envelope.goalDate).toBe('2027-06-11')
@@ -47,7 +47,7 @@ describe('dev seed', () => {
     const { envelopes, movements } = seedBackup(today)
     const stash = new StashDb('seed-rules')
     const store = createStore(stash)
-    for (const { order: _order, archived: _archived, ...draft } of envelopes) await store.saveEnvelope(draft as EnvelopeDraft)
+    for (const { order: _order, archived: _archived, createdOn, ...draft } of envelopes) await store.saveEnvelope(draft as EnvelopeDraft, createdOn)
     await store.record(today, ...movements.map(({ recordedAt: _recordedAt, ...draft }) => draft as MovementDraft))
     const snapshot = await store.load()
     expect(snapshot.envelopes).toEqual(expect.arrayContaining([...envelopes]))

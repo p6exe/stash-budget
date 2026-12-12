@@ -6,6 +6,7 @@ import { addDays, addMonths, dateIn, daysOf, monthOf, monthsBetween, type LocalD
 import {
   ENVELOPE_KINDS,
   READY,
+  firstBillMonth,
   flowOf,
   isEnvelopeId,
   rolloverInto,
@@ -93,15 +94,23 @@ type ViewCommon = EnvelopeMonth & {
 }
 
 export type VariableView = ViewCommon & { readonly kind: 'variable'; readonly envelope: VariableEnvelope }
+/**
+ * Where the bill it is working toward stands:
+ *   paid      this month's bill is paid in full
+ *   overdue   still owed and its due day has passed, funded or not: the date is the news
+ *   funded    still owed, not yet due, and the balance covers it (the ✓)
+ *   upcoming  still owed, not yet due, not yet covered
+ */
+export type BillStatus = 'upcoming' | 'funded' | 'overdue' | 'paid'
+
 export type FixedView = ViewCommon & {
   readonly kind: 'fixed'
   readonly envelope: FixedEnvelope
-  /** This month's due date. */
+  /** The bill it is working toward: this month's due date, or the first one when billing starts next month. */
   readonly due: LocalDate
-  /** Bill minus this month's expenses from it, never below 0. 0 means paid. */
+  /** What that bill still needs: the bill minus this month's expenses, never below 0. The full bill before billing starts. */
   readonly owed: Cents
-  /** Not yet paid and the balance covers what is owed: the ✓ on the tile. */
-  readonly funded: boolean
+  readonly billStatus: BillStatus
 }
 export type SavingsView = ViewCommon & {
   readonly kind: 'savings'
@@ -291,7 +300,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
   const upcomingIn = (m: MonthKey): UpcomingItem[] => {
     const items: UpcomingItem[] = scheduled.filter((s) => monthOf(s.date) === m).map((movement) => ({ kind: 'scheduled', date: movement.date, movement }))
     for (const e of active) {
-      if (e.kind !== 'fixed') continue
+      if (e.kind !== 'fixed' || m < firstBillMonth(e)) continue
       const due = dateIn(m, e.dueDay)
       const amount = m === thisMonth ? (views.get(e.id) as FixedView).owed : e.bill
       if (amount > 0) items.push({ kind: 'bill', date: due, envelope: e, amount, overdue: due < today })
@@ -329,8 +338,13 @@ function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): Envelop
     case 'variable':
       return { ...common, kind: 'variable', envelope }
     case 'fixed': {
-      const owed = positivePart(toCents(envelope.bill - m.spent))
-      return { ...common, kind: 'fixed', envelope, due: dateIn(monthOf(today), envelope.dueDay), owed, funded: owed > 0 && m.balance >= owed }
+      const thisMonth = monthOf(today)
+      const first = firstBillMonth(envelope)
+      const billMonth = thisMonth >= first ? thisMonth : first
+      const due = dateIn(billMonth, envelope.dueDay)
+      const owed = billMonth === thisMonth ? positivePart(toCents(envelope.bill - m.spent)) : envelope.bill
+      const billStatus: BillStatus = owed === 0 ? 'paid' : due < today ? 'overdue' : m.balance >= owed ? 'funded' : 'upcoming'
+      return { ...common, kind: 'fixed', envelope, due, owed, billStatus }
     }
     case 'savings': {
       const monthsLeft = Math.max(1, monthsBetween(monthOf(today), monthOf(envelope.goalDate)))

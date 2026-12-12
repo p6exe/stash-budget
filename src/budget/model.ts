@@ -3,7 +3,7 @@
 // row-to-domain mapping. Nothing here is derived: balances, ready to stuff, "scheduled" and
 // "last stuffed" are all computed in derive.ts.
 import { DEFAULT_CURRENCY, type Amount, type Currency } from './money.ts'
-import { addMonths, monthOf, type DayOfMonth, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
+import { addMonths, dateIn, monthOf, type DayOfMonth, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
 
 declare const envelopeIdBrand: unique symbol
 declare const movementIdBrand: unique symbol
@@ -46,6 +46,8 @@ type EnvelopeCommon = {
   readonly order: number
   /** Hidden from groups and upcoming bills; its history still counts. */
   readonly archived: boolean
+  /** The day it was made. The store stamps it on create and never changes it. */
+  readonly createdOn: LocalDate
 }
 
 /** Spent bit by bit. `monthlyTarget` is what "fill to targets" stuffs each month. */
@@ -59,8 +61,17 @@ export type Envelope = VariableEnvelope | FixedEnvelope | SavingsEnvelope
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
-/** What the envelope form submits. A new envelope goes last in its kind, unarchived. */
-export type EnvelopeDraft = DistributiveOmit<Envelope, 'order' | 'archived'>
+/** What the envelope form submits. The store owns order, archived and createdOn. */
+export type EnvelopeDraft = DistributiveOmit<Envelope, 'order' | 'archived' | 'createdOn'>
+
+/**
+ * The first month a bill is owed: the month it was made if its due day (clamped) is today or
+ * later, otherwise the next month. A bill made after its due day is never overdue at once.
+ */
+export function firstBillMonth(e: Pick<FixedEnvelope, 'createdOn' | 'dueDay'>): MonthKey {
+  const month = monthOf(e.createdOn)
+  return dateIn(month, e.dueDay) >= e.createdOn ? month : addMonths(month, 1)
+}
 
 // ---- the ledger -----------------------------------------------------------------------
 

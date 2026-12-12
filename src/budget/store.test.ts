@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StashDb } from './db.ts'
 import { createStore, RecordError, type Backup, type BudgetLoad } from './store.ts'
@@ -52,14 +53,39 @@ async function rejection(write: Promise<unknown>): Promise<Rejection> {
 }
 
 async function withEnvelopes() {
-  for (const draft of [groceries, rent, fund]) await store.saveEnvelope(draft)
+  for (const draft of [groceries, rent, fund]) await store.saveEnvelope(draft, TODAY)
 }
 
 describe('opening', () => {
-  it('starts empty with default settings, at schema version 1', async () => {
+  it('starts empty with default settings, at schema version 2', async () => {
     expect(await store.load()).toEqual({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [] })
-    expect(stash.verno).toBe(1)
+    expect(stash.verno).toBe(2)
     expect(stash.tables.map((t) => t.name).sort()).toEqual(['envelopes', 'movements', 'settings'])
+  })
+})
+
+describe('schema 2 upgrade', () => {
+  it('gives each schema-1 envelope the day of its first movement, else the upgrade day, and keeps its bills', async () => {
+    const name = `upgrade-${++names}`
+    const v1 = new Dexie(name)
+    v1.version(1).stores({ envelopes: 'id', movements: 'id', settings: 'id' })
+    const used = { ...rent, order: 0, archived: false }
+    const unused = { ...groceries, order: 0, archived: false }
+    await v1.table('envelopes').bulkPut([used, unused])
+    await v1.table('movements').bulkPut([
+      { ...income(100000, '2026-10-01' as LocalDate), recordedAt: 1 },
+      { ...stuff(rent, 70142, '2026-10-20' as LocalDate), recordedAt: 2 },
+      { ...stuff(rent, 70142, '2026-11-02' as LocalDate), recordedAt: 3 },
+    ])
+    v1.close()
+
+    const upgraded = new StashDb(name)
+    const snapshot = await createStore(upgraded).load()
+    expect(upgraded.verno).toBe(2)
+    expect(snapshot.envelopes.find((e) => e.id === rent.id)?.createdOn).toBe('2026-10-20')
+    expect(snapshot.envelopes.find((e) => e.id === groceries.id)?.createdOn).toBe(TODAY)
+    expect(snapshot.movements).toHaveLength(3)
+    await upgraded.delete()
   })
 })
 
@@ -83,9 +109,9 @@ describe('round trip', () => {
     expect(loaded.settings).toEqual({ ...DEFAULT_SETTINGS, rollover: [{ from: '2027-01', on: false }] })
     expect(loaded.envelopes).toEqual(
       expect.arrayContaining([
-        { ...groceries, order: 0, archived: false },
-        { ...rent, order: 0, archived: false },
-        { ...fund, order: 0, archived: false },
+        { ...groceries, order: 0, archived: false, createdOn: TODAY },
+        { ...rent, order: 0, archived: false, createdOn: TODAY },
+        { ...fund, order: 0, archived: false, createdOn: TODAY },
       ]),
     )
     expect(loaded.envelopes).toHaveLength(3)
@@ -133,7 +159,7 @@ describe('record', () => {
 
   it('refuses new movements on an archived envelope but still allows editing old ones', async () => {
     const old = expense(groceries, 100, '2026-11-02' as LocalDate)
-    await store.restoreBackup(backupOf({ envelopes: [{ ...groceries, order: 0, archived: true }], movements: [{ ...old, recordedAt: 1 as Timestamp }] }))
+    await store.restoreBackup(backupOf({ envelopes: [{ ...groceries, order: 0, archived: true, createdOn: TODAY }], movements: [{ ...old, recordedAt: 1 as Timestamp }] }))
     expect(await rejection(store.record(TODAY, expense(groceries, 100)))).toEqual({ reason: 'archived-envelope', id: groceries.id })
     await store.record(TODAY, { ...old, note: 'fixed typo' })
     expect((await store.load()).movements).toEqual([{ ...old, note: 'fixed typo', recordedAt: 1 }])
@@ -155,22 +181,22 @@ describe('remove', () => {
 })
 
 describe('saveEnvelope', () => {
-  it('puts a new envelope last in its kind and keeps order and archived on edit', async () => {
+  it('puts a new envelope last in its kind, made today, and keeps order, archived and creation day on edit', async () => {
     const fun: EnvelopeDraft = { id: newEnvelopeId(), kind: 'variable', name: '  fun money ', emoji: '🎉', monthlyTarget: null }
     await withEnvelopes()
-    await store.saveEnvelope(fun)
-    await store.saveEnvelope(fun)
-    await store.saveEnvelope({ ...groceries, name: 'food' })
+    await store.saveEnvelope(fun, TODAY)
+    await store.saveEnvelope(fun, TODAY)
+    await store.saveEnvelope({ ...groceries, name: 'food' }, '2027-01-05' as LocalDate)
     const rows = (await store.load()).envelopes
-    expect(rows.find((e) => e.id === fun.id)).toMatchObject({ name: 'fun money', order: 1 })
-    expect(rows.find((e) => e.id === groceries.id)).toMatchObject({ name: 'food', order: 0, archived: false })
+    expect(rows.find((e) => e.id === fun.id)).toMatchObject({ name: 'fun money', order: 1, createdOn: TODAY })
+    expect(rows.find((e) => e.id === groceries.id)).toMatchObject({ name: 'food', order: 0, archived: false, createdOn: TODAY })
     expect(rows).toHaveLength(4)
   })
 
   it('refuses a blank name and a change of kind', async () => {
     await withEnvelopes()
-    expect(await rejection(store.saveEnvelope({ ...groceries, id: newEnvelopeId(), name: '   ' }))).toEqual({ reason: 'blank-name' })
-    expect(await rejection(store.saveEnvelope({ ...rent, id: groceries.id }))).toEqual({ reason: 'kind-change' })
+    expect(await rejection(store.saveEnvelope({ ...groceries, id: newEnvelopeId(), name: '   ' }, TODAY))).toEqual({ reason: 'blank-name' })
+    expect(await rejection(store.saveEnvelope({ ...rent, id: groceries.id }, TODAY))).toEqual({ reason: 'kind-change' })
   })
 })
 
@@ -217,7 +243,7 @@ describe('setRollover', () => {
 })
 
 function backupOf(rows: Partial<Pick<Backup, 'envelopes' | 'movements' | 'settings'>>): Backup {
-  return { format: 'stash-backup', schema: 1, exportedAt: NOW as Timestamp, settings: DEFAULT_SETTINGS, envelopes: [], movements: [], ...rows }
+  return { format: 'stash-backup', schema: 2, exportedAt: NOW as Timestamp, settings: DEFAULT_SETTINGS, envelopes: [], movements: [], ...rows }
 }
 
 describe('backup', () => {
@@ -226,7 +252,7 @@ describe('backup', () => {
     await store.record(TODAY, income(999))
     const backup = backupOf({
       settings: { ...DEFAULT_SETTINGS, currency: 'EUR' },
-      envelopes: [{ ...fund, order: 0, archived: false }],
+      envelopes: [{ ...fund, order: 0, archived: false, createdOn: TODAY }],
       movements: [{ ...stuff(fund, 500), recordedAt: 7 as Timestamp }],
     })
     await store.restoreBackup(backup)
@@ -236,7 +262,7 @@ describe('backup', () => {
 
   it('refuses a backup from another schema and keeps the data', async () => {
     await withEnvelopes()
-    await expect(store.restoreBackup({ ...backupOf({}), schema: 2 })).rejects.toThrow()
+    await expect(store.restoreBackup({ ...backupOf({}), schema: 1 })).rejects.toThrow()
     expect((await store.load()).envelopes).toHaveLength(3)
   })
 })
@@ -269,7 +295,7 @@ describe('watch', () => {
     const stop = store.watch((load) => loads.push(load))
     await next(loads, 1)
     expect(loads[0]).toEqual({ status: 'ready', snapshot: { settings: DEFAULT_SETTINGS, envelopes: [], movements: [] } })
-    await store.saveEnvelope(groceries)
+    await store.saveEnvelope(groceries, TODAY)
     await next(loads, 2)
     const last = loads.at(-1)!
     expect(last.status === 'ready' && last.snapshot.envelopes.map((e) => e.name)).toEqual(['groceries'])

@@ -34,7 +34,7 @@ const FIXED: readonly (readonly [...Spec, dueDay: DayOfMonth])[] = [
  */
 export function seedBackup(today: LocalDate): Backup {
   const envId = (slug: string) => `${SEED_MARKER}:${slug}` as EnvelopeId
-  const common = (slug: string, emoji: string, name: string, order: number) => ({ id: envId(slug), emoji, name, order, archived: false })
+  const common = (slug: string, emoji: string, name: string, order: number) => ({ id: envId(slug), emoji, name, order, archived: false, createdOn: firstDayOf(monthOf(today)) })
   const envelopes: Envelope[] = [
     ...VARIABLE.map(([slug, emoji, name, , target], order): Envelope => ({ ...common(slug, emoji, name, order), kind: 'variable', monthlyTarget: target === null ? null : $(target) })),
     ...FIXED.map(([slug, emoji, name, bill, dueDay], order): Envelope => ({ ...common(slug, emoji, name, order), kind: 'fixed', bill: $(bill), dueDay })),

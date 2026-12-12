@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LocalDate } from './dates.ts'
 import { toAmount, toCents } from './money.ts'
-import { READY, moneyMove, newEnvelopeId, newMovementId, type EnvelopeId } from './model.ts'
+import { READY, firstBillMonth, moneyMove, newEnvelopeId, newMovementId, type EnvelopeId } from './model.ts'
 
 const groceries = 'groceries' as EnvelopeId
 const fun = 'fun' as EnvelopeId
@@ -28,5 +28,23 @@ describe('ids', () => {
     const ids = new Set(Array.from({ length: 1000 }, newEnvelopeId))
     expect(ids.size).toBe(1000)
     for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+})
+
+describe('firstBillMonth', () => {
+  const first = (createdOn: string, dueDay: 1 | 11 | 30 | 31) => firstBillMonth({ createdOn: createdOn as LocalDate, dueDay })
+
+  it('is the month it was made while the due day is today or still ahead', () => {
+    expect(first('2026-12-11', 31)).toBe('2026-12')
+    expect(first('2026-12-11', 11)).toBe('2026-12')
+  })
+
+  it('is next month once the due day has passed', () => {
+    expect(first('2026-12-11', 1)).toBe('2027-01')
+    expect(first('2027-01-31', 30)).toBe('2027-02')
+  })
+
+  it('clamps the due day to short months', () => {
+    expect(first('2027-02-28', 31)).toBe('2027-02')
   })
 })
