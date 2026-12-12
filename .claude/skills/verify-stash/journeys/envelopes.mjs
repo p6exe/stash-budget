@@ -51,7 +51,10 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
   await dialog.getByLabel('monthly target').fill('100')
   await shot('groceries-form')
   await save(dialog)
-  check((await focusedName()).startsWith('groceries,'), `focus lands on the new tile: "${await focusedName()}"`)
+  const landed = await page
+    .waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('groceries,'), null, { timeout: 2000 })
+    .then(() => true, () => false)
+  check(landed, `focus lands on the new tile: "${await focusedName()}"`)
   check(!(await page.getByRole('button', { name: 'add eating out' }).isVisible()), 'starters leave a group once it has an envelope')
 
   // Errors: say what is wrong under each field and focus the first.
