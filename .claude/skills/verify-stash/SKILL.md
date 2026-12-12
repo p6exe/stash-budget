@@ -68,7 +68,7 @@ Every run writes `.verify/evidence/<YYYYMMDD-HHMMSS>-<journey>-<browser>/` (git-
 
 | File | What it proves |
 |---|---|
-| `NN-<label>.png` | What the user saw at each step |
+| `NN-<label>.png` | What the user saw at each step: the full page, or the viewport while a sheet is open |
 | `<label>.aria.txt` | The accessibility tree: labels, roles, text |
 | `steps.log` | Every check and capture, timestamped |
 | `console.log` | Browser console output and page errors |

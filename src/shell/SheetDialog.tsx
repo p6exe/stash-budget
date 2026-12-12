@@ -1,5 +1,5 @@
 // Open exactly while mounted: the shell decides by rendering it, so React state and the
-// dialog's own open state cannot disagree.
+// dialog's own open state cannot disagree. SheetProvider puts focus back afterwards.
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { CloseIcon } from './icons.tsx'
 import styles from './SheetDialog.module.css'
@@ -10,14 +10,10 @@ export function SheetDialog({ title, onClose, children }: { title: string; onClo
 
   useLayoutEffect(() => {
     const dialog = ref.current!
-    const opener = document.activeElement as HTMLElement | null
     dialog.showModal()
     // showModal focuses the close button, and WebKit then rings it even after a tap.
     dialog.focus()
-    return () => {
-      dialog.close()
-      opener?.focus()
-    }
+    return () => dialog.close()
   }, [])
 
   return (

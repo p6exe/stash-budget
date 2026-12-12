@@ -228,7 +228,10 @@ async function run(args) {
   let shotN = 0
   const shot = async (label) => {
     const file = path.join(dir, `${String(++shotN).padStart(2, '0')}-${label}.png`)
-    await page.screenshot({ path: file, fullPage: true })
+    // A sheet is a fixed full-screen dialog that scrolls by itself: a full-page capture would
+    // stitch the page behind it under the sheet, so capture what the phone shows instead.
+    const sheetOpen = await page.evaluate(() => !!document.querySelector('dialog[open]')).catch(() => false)
+    await page.screenshot({ path: file, fullPage: !sheetOpen })
     log(`screenshot ${path.basename(file)}`)
   }
   const aria = async (label) => {

@@ -1,0 +1,305 @@
+.screen {
+  display: grid;
+  gap: 28px;
+}
+
+/* ---- new user ---------------------------------------------------------------------- */
+
+.intro {
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 2px 10px var(--shadow);
+}
+
+.introTitle {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.introBody {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* ---- group ------------------------------------------------------------------------- */
+
+.group {
+  container-type: inline-size;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding-inline: 4px;
+  font-family: var(--font-display);
+  /* 19px at 900 counts as large text, where the accent only has to reach 3:1. */
+  font-size: 1.1875rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.title {
+  color: var(--accent);
+}
+
+.total {
+  font-variant-numeric: tabular-nums;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list[data-kind='savings'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Larger text makes 19rem wider than the screen: tiles drop to one column on their own. */
+@container (width < 19rem) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cell {
+  display: grid;
+}
+
+/* ---- tile -------------------------------------------------------------------------- */
+
+.tile {
+  min-block-size: 104px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas:
+    'emoji name'
+    '. .'
+    'foot foot'
+    'bar bar';
+  column-gap: 8px;
+  align-items: center;
+  padding: 14px 13px 15px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 2px 10px var(--shadow);
+  text-align: start;
+  transition: scale 120ms ease;
+}
+
+.tile:active,
+.ghost:active,
+.add:active {
+  scale: 0.97;
+}
+
+.emoji {
+  grid-area: emoji;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.name {
+  grid-area: name;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.foot {
+  grid-area: foot;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 6px;
+}
+
+.corner {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.corner svg {
+  margin-inline-end: 3px;
+  vertical-align: -1px;
+}
+
+.amount {
+  grid-area: amount;
+  margin-inline-start: auto;
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.note {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.detail {
+  grid-area: detail;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+/* Wrap between phrases, never inside "jun 11, 2027". */
+.phrase {
+  white-space: nowrap;
+}
+
+.bar {
+  --fill: 0; /* set inline from the presenter's bar value */
+  grid-area: bar;
+  display: block;
+  block-size: 5px;
+  margin-block-start: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--track, var(--line));
+  overflow: hidden;
+}
+
+.bar::after {
+  content: '';
+  display: block;
+  block-size: 100%;
+  inline-size: calc(var(--fill) * 100%);
+  border-radius: inherit;
+  background: var(--accent);
+  transition: inline-size 300ms ease;
+}
+
+/* Full width: emoji beside two lines, amount on the right. */
+.tile[data-kind='savings'] {
+  min-block-size: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto;
+  grid-template-areas:
+    'emoji name amount'
+    'emoji detail detail'
+    'bar bar bar';
+  column-gap: 12px;
+  row-gap: 4px;
+}
+
+.tile[data-kind='savings'] .emoji {
+  font-size: 1.75rem;
+}
+
+.tile[data-kind='savings'] .amount {
+  align-self: baseline;
+}
+
+/* ---- tones: words come from present(); color only repeats them ------------------- */
+
+/* Light mode tints a tile with money in it. Dark keeps the surface and lets the bar speak. */
+.tile:is([data-tone='ok'], [data-tone='funded'], [data-tone='paid'], [data-tone='reached']) {
+  --track: var(--surface);
+  background: var(--accent-soft);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tile:is([data-tone='ok'], [data-tone='funded'], [data-tone='paid'], [data-tone='reached']) {
+    --track: var(--line);
+    background: var(--surface);
+  }
+}
+
+.tile[data-tone='empty'] {
+  box-shadow: none;
+}
+
+.tile[data-tone='empty'] :is(.name, .amount) {
+  color: var(--muted);
+}
+
+.tile:is([data-tone='funded'], [data-tone='paid'], [data-tone='reached']) .corner {
+  color: var(--text);
+}
+
+.tile[data-tone='low'] .corner {
+  color: var(--warn);
+}
+
+.tile[data-tone='low'] .bar::after {
+  background: var(--warn);
+}
+
+.tile[data-tone='overspent'] :is(.amount, .corner),
+.tile[data-tone='overdue'] .corner {
+  color: var(--danger);
+}
+
+/* ---- ghost and add tiles ------------------------------------------------------------- */
+
+.ghost,
+.add {
+  min-block-size: 56px;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 20px;
+  background: transparent;
+  text-align: start;
+  transition: scale 120ms ease;
+}
+
+.ghost {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+
+.ghostName,
+.addTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.plus {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.hint {
+  margin: -6px 0 12px;
+  padding-inline: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}

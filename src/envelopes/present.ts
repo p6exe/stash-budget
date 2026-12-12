@@ -15,8 +15,10 @@ export type Presentation = {
   readonly amount: string
   /** Small words after the amount: savings say "saved". */
   readonly amountNote: string | null
-  /** Small words opposite the amount: "low", "✓ dec 31", "overdue". */
+  /** Small words opposite the amount: "low", "dec 31", "overdue". */
   readonly corner: string | null
+  /** A check mark before the corner: funded, paid, goal reached. */
+  readonly done: boolean
   /** Savings' second line: "of $5,000.00 goal · by jun 11, 2027". */
   readonly detail: string | null
   /** 0..1. */
@@ -33,10 +35,10 @@ export function present(view: EnvelopeView, budget: Context, locale?: string): P
   const parts = presentByKind(view, budget, locale)
   const amount = budget.format(view.balance)
   const spokenAmount = parts.amountNote ? `${amount} ${parts.amountNote}` : amount
-  return { amountNote: null, corner: null, detail: null, ...parts, amount, label: `${view.envelope.name}, ${spokenAmount}, ${parts.status}` }
+  return { amountNote: null, corner: null, detail: null, done: false, ...parts, amount, label: `${view.envelope.name}, ${spokenAmount}, ${parts.status}` }
 }
 
-type Parts = Pick<Presentation, 'tone' | 'bar' | 'status'> & Partial<Pick<Presentation, 'amountNote' | 'corner' | 'detail'>>
+type Parts = Pick<Presentation, 'tone' | 'bar' | 'status'> & Partial<Pick<Presentation, 'amountNote' | 'corner' | 'detail' | 'done'>>
 
 function presentByKind(view: EnvelopeView, budget: Context, locale?: string): Parts {
   switch (view.kind) {
@@ -74,9 +76,9 @@ function fixed(view: FixedView, budget: Context, locale?: string): Parts {
     case 'overdue':
       return { tone: 'overdue', corner: 'overdue', bar: progress, status: needs > 0 ? `overdue since ${due}, needs ${budget.format(needs)}` : `overdue since ${due}` }
     case 'paid':
-      return { tone: 'paid', corner: '✓ paid', bar: 1, status: `paid for ${monthName(view.due, locale)}` }
+      return { tone: 'paid', corner: 'paid', done: true, bar: 1, status: `paid for ${monthName(view.due, locale)}` }
     case 'funded':
-      return { tone: 'funded', corner: `✓ ${due}`, bar: 1, status: `funded, due ${due}` }
+      return { tone: 'funded', corner: due, done: true, bar: 1, status: `funded, due ${due}` }
     case 'upcoming':
       return { tone: view.balance === 0 ? 'empty' : 'ok', corner: due, bar: progress, status: `due ${due}, needs ${budget.format(needs)}` }
   }
@@ -87,7 +89,7 @@ function savings(view: SavingsView, budget: Context, locale?: string): Parts {
   const by = shortDate(view.envelope.goalDate, locale, { year: true })
   const common = { amountNote: 'saved', detail: `of ${goal} goal · by ${by}` }
   if (view.balance < 0) return { ...common, tone: 'overspent', corner: 'overspent', bar: 0, status: `overspent by ${overspentBy(view, budget)}` }
-  if (view.reached) return { ...common, tone: 'reached', corner: '✓ goal reached', bar: 1, status: `goal reached, ${goal} goal` }
+  if (view.reached) return { ...common, tone: 'reached', corner: 'goal reached', done: true, bar: 1, status: `goal reached, ${goal} goal` }
   if (view.balance === 0) return { ...common, tone: 'empty', bar: 0, status: `${goal} goal by ${by}` }
   return { ...common, tone: 'ok', bar: view.goalProgress, status: `${percent(view.goalProgress)} of ${goal} goal by ${by}` }
 }

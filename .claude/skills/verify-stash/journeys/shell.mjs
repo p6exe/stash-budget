@@ -42,8 +42,9 @@ export default async function ({ page, url, shot, aria, check, log }) {
   log(`keyboard focus: ${JSON.stringify(ring)}`)
   check(ring.name === 'settings' && ring.outline === 'solid 3px', 'Tab focuses settings with a visible 3px ring')
   await shot('keyboard-focus')
+  // The screen's tiles come first in reading order, then the bar.
   const order = []
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 20 && order.at(-1) !== 'add'; i++) {
     await page.keyboard.press('Tab')
     order.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent))
   }
@@ -54,10 +55,11 @@ export default async function ({ page, url, shot, aria, check, log }) {
   // A short screen forces scrolling: the last content must clear the floating bar.
   await page.setViewportSize({ width: viewport.width, height: 420 })
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-  const body = page.getByText('making your first one is coming soon.', { exact: false })
+  // The last tile on the screen is the savings group's add tile.
+  const body = page.getByRole('button', { name: 'new savings goal' })
   const bodyBox = await body.boundingBox()
   const navBox = await nav.boundingBox()
-  log(`short screen: empty-state text bottom ${bodyBox.y + bodyBox.height}, bar top ${navBox.y}`)
+  log(`short screen: last tile bottom ${bodyBox.y + bodyBox.height}, bar top ${navBox.y}`)
   check(bodyBox.y + bodyBox.height <= navBox.y, 'content scrolls fully above the floating bar')
   await shot('short-screen-scrolled')
 

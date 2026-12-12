@@ -28,7 +28,7 @@ function shown(envelope: Envelope, steps: readonly Step[], today = '2026-12-11')
 
 describe('variable envelopes', () => {
   it.each([
-    ['ok', [['stuff', groceries, 10000]], { tone: 'ok', corner: null, bar: 1, label: 'groceries, $100.00, 100% left' }],
+    ['ok', [['stuff', groceries, 10000]], { tone: 'ok', corner: null, done: false, bar: 1, label: 'groceries, $100.00, 100% left' }],
     ['low under 20% left', [['stuff', groceries, 10000], ['expense', groceries, 8800]], { tone: 'low', corner: 'low', bar: 0.12, label: 'groceries, $12.00, low, 12% left' }],
     ['empty', [], { tone: 'empty', corner: 'empty', bar: 0, label: 'groceries, $0.00, empty' }],
     ['empty after spending it all', [['stuff', groceries, 500], ['expense', groceries, 500]], { tone: 'empty', corner: 'empty', label: 'groceries, $0.00, empty' }],
@@ -42,10 +42,10 @@ describe('fixed envelopes', () => {
   it.each([
     ['upcoming with nothing in it', [], '2026-12-11', { tone: 'empty', corner: 'dec 18', bar: 0, label: 'phone bill, $0.00, due dec 18, needs $12.50' }],
     ['partly funded', [['stuff', phone, 500]], '2026-12-11', { tone: 'ok', corner: 'dec 18', bar: 0.4, label: 'phone bill, $5.00, due dec 18, needs $7.50' }],
-    ['funded', [['stuff', phone, 1250]], '2026-12-11', { tone: 'funded', corner: '✓ dec 18', bar: 1, label: 'phone bill, $12.50, funded, due dec 18' }],
+    ['funded', [['stuff', phone, 1250]], '2026-12-11', { tone: 'funded', corner: 'dec 18', done: true, bar: 1, label: 'phone bill, $12.50, funded, due dec 18' }],
     ['overdue and short', [['stuff', phone, 500]], '2026-12-19', { tone: 'overdue', corner: 'overdue', bar: 0.4, label: 'phone bill, $5.00, overdue since dec 18, needs $7.50' }],
     ['overdue though funded', [['stuff', phone, 1250]], '2026-12-19', { tone: 'overdue', corner: 'overdue', label: 'phone bill, $12.50, overdue since dec 18' }],
-    ['paid', [['stuff', phone, 1250], ['expense', phone, 1250, '2026-12-10']], '2026-12-11', { tone: 'paid', corner: '✓ paid', bar: 1, label: 'phone bill, $0.00, paid for december' }],
+    ['paid', [['stuff', phone, 1250], ['expense', phone, 1250, '2026-12-10']], '2026-12-11', { tone: 'paid', corner: 'paid', done: true, bar: 1, label: 'phone bill, $0.00, paid for december' }],
     ['overspent beats every bill status', [['stuff', phone, 1250], ['expense', phone, 2000, '2026-12-10']], '2026-12-11', { tone: 'overspent', corner: 'overspent', label: 'phone bill, −$7.50, overspent by $7.50' }],
   ] as const)('%s', (_, steps, today, expected) => {
     expect(shown(phone, steps, today)).toMatchObject(expected)
@@ -62,16 +62,11 @@ describe('savings envelopes', () => {
   it.each([
     ['empty', [], { tone: 'empty', amountNote: 'saved', detail: 'of $5,000.00 goal · by jun 11, 2027', bar: 0, label: 'emergency fund, $0.00 saved, $5,000.00 goal by jun 11, 2027' }],
     ['on its way', [['stuff', fund, 125000]], { tone: 'ok', corner: null, bar: 0.25, label: 'emergency fund, $1,250.00 saved, 25% of $5,000.00 goal by jun 11, 2027' }],
-    ['reached', [['stuff', fund, 500000]], { tone: 'reached', corner: '✓ goal reached', bar: 1, label: 'emergency fund, $5,000.00 saved, goal reached, $5,000.00 goal' }],
+    ['reached', [['stuff', fund, 500000]], { tone: 'reached', corner: 'goal reached', done: true, bar: 1, label: 'emergency fund, $5,000.00 saved, goal reached, $5,000.00 goal' }],
     ['overspent', [['expense', fund, 100]], { tone: 'overspent', corner: 'overspent', label: 'emergency fund, −$1.00 saved, overspent by $1.00' }],
   ] as const)('%s', (_, steps, expected) => {
     expect(shown(fund, steps)).toMatchObject(expected)
   })
-})
-
-it('never puts a check mark in an accessible name', () => {
-  const labels = [shown(phone, [['stuff', phone, 1250]]), shown(fund, [['stuff', fund, 500000]])].map((p) => p.label)
-  expect(labels.join(' ')).not.toContain('✓')
 })
 
 describe('words', () => {

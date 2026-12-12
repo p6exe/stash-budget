@@ -31,7 +31,7 @@ describe('stylesheets', () => {
   })
 
   it('contain no raw color values', () => {
-    const literal = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\b(?:white|black)\b/gi
+    const literal = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|\b(?:white|black)\b(?!-)/gi
     const found = stylesheets.flatMap(({ file, css }) => [...css.matchAll(literal)].map((m) => `${file}: ${m[0]}`))
     expect(found).toEqual([])
   })
