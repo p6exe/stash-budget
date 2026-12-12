@@ -4,6 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // GitHub Pages serves the app at https://p6exe.github.io/stash-budget/
+  base: '/stash-budget/',
   plugins: [
     react(),
     VitePWA({
