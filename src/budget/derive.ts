@@ -1,0 +1,349 @@
+// Every number the UI shows, computed from the stored facts as of one `today`. Pure: no clock,
+// no storage, no React. The whole ledger is in memory (a decade of use is ~20k small rows) and
+// every balance is a sum over history, so one pass over it beats per-question queries.
+import { divideUp, formatMoney, fraction, positivePart, sum, toCents, ZERO, type Cents } from './money.ts'
+import { addDays, addMonths, dateIn, daysOf, monthOf, monthsBetween, type LocalDate, type MonthKey } from './dates.ts'
+import {
+  ENVELOPE_KINDS,
+  READY,
+  flowOf,
+  isEnvelopeId,
+  rolloverInto,
+  type Envelope,
+  type EnvelopeId,
+  type EnvelopeKind,
+  type FixedEnvelope,
+  type Movement,
+  type SavingsEnvelope,
+  type Settings,
+  type VariableEnvelope,
+} from './model.ts'
+
+export type Snapshot = {
+  readonly settings: Settings
+  readonly envelopes: readonly Envelope[]
+  /** Any order: derive sorts by ledger order (date, recordedAt, id). */
+  readonly movements: readonly Movement[]
+}
+
+/** The budget as of `today`. Immutable; rebuilt when the data or the day changes. */
+export type Budget = {
+  readonly today: LocalDate
+  readonly thisMonth: MonthKey
+  readonly settings: Settings
+  /** formatMoney in the budget's currency. */
+  format(c: Cents): string
+  readonly ready: ReadyToStuff
+  /** null until the first stuff. */
+  readonly spentSinceLastStuff: SpentSinceStuff | null
+  /** One group per kind, in ENVELOPE_KINDS order, archived envelopes left out. */
+  readonly groups: readonly EnvelopeGroup[]
+  /** Archived envelopes resolve too, for old movements that name them. */
+  envelope(id: EnvelopeId): EnvelopeView | undefined
+  /** An envelope's numbers for any month: past, current (as of today) or future (projected carry). */
+  envelopeMonth(id: EnvelopeId, month: MonthKey): EnvelopeMonth | undefined
+  month(month: MonthKey): MonthView
+  /** Spend-free days in a row, ending yesterday. */
+  readonly spendFreeStreak: number
+}
+
+export type ReadyToStuff = {
+  /** Can be negative: stuffing more than came in shows red rather than being refused. */
+  readonly amount: Cents
+  readonly depositsThisMonth: number
+  readonly incomeThisMonth: Cents
+  readonly stuffedThisMonth: Cents
+  /** Moves back to ready plus leftovers returned on the 1st (rollover off). */
+  readonly returnedThisMonth: Cents
+}
+
+export type SpentSinceStuff = {
+  /** Date of the latest stuff. */
+  readonly on: LocalDate
+  readonly spent: Cents
+  readonly spentByKind: Readonly<Record<EnvelopeKind, Cents>>
+  /** The card's stacked bar: what is left in variable and fixed envelopes, and what was spent. */
+  readonly bar: { readonly variable: Cents; readonly fixed: Cents; readonly spent: Cents }
+}
+
+export type EnvelopeGroup = { readonly kind: EnvelopeKind; readonly total: Cents; readonly envelopes: readonly EnvelopeView[] }
+
+export type EnvelopeMonth = {
+  /** Balance at the start of the month, after any return. Negative balances always carry. */
+  readonly carriedIn: Cents
+  /** Positive leftover sent back to ready to stuff on the 1st (variable envelopes, rollover off). */
+  readonly returned: Cents
+  /** Stuffs, moves in and refunds. */
+  readonly added: Cents
+  readonly stuffed: Cents
+  readonly spent: Cents
+  /** End of the month, or today's balance for the current month. */
+  readonly balance: Cents
+}
+
+export type EnvelopeStatus = 'empty' | 'low' | 'ok' | 'overspent'
+export const LOW_FRACTION = 0.2
+
+type ViewCommon = EnvelopeMonth & {
+  /** max(0, carriedIn) + added: the bar's 100%. */
+  readonly available: Cents
+  /** balance / available, 0..1. */
+  readonly left: number
+  readonly status: EnvelopeStatus
+}
+
+export type VariableView = ViewCommon & { readonly kind: 'variable'; readonly envelope: VariableEnvelope }
+export type FixedView = ViewCommon & {
+  readonly kind: 'fixed'
+  readonly envelope: FixedEnvelope
+  /** This month's due date. */
+  readonly due: LocalDate
+  /** Bill minus this month's expenses from it, never below 0. 0 means paid. */
+  readonly owed: Cents
+  /** Not yet paid and the balance covers what is owed: the ✓ on the tile. */
+  readonly funded: boolean
+}
+export type SavingsView = ViewCommon & {
+  readonly kind: 'savings'
+  readonly envelope: SavingsEnvelope
+  readonly goalProgress: number
+  readonly reached: boolean
+  /** ceil((goal − carriedIn) / months from this month up to, not including, the goal month), at least one month. */
+  readonly perMonth: Cents
+  /** perMonth minus what was added this month, never below 0. */
+  readonly stillNeededThisMonth: Cents
+}
+export type EnvelopeView = VariableView | FixedView | SavingsView
+
+export type MonthView = {
+  readonly month: MonthKey
+  readonly days: readonly DayView[]
+  readonly spendFreeDays: readonly LocalDate[]
+  /** Income and refunds dated in the month, up to today. */
+  readonly moneyIn: Cents
+  /** Expenses dated in the month, up to today. */
+  readonly moneyOut: Cents
+  /** Unpaid bills (overdue ones included) and scheduled movements in the month, by date. Empty for past months. */
+  readonly upcoming: readonly UpcomingItem[]
+}
+
+/**
+ * spend-free: a finished day since the budget started with no expense from a variable envelope
+ * (bills and savings don't count). spent: it had one. open: today or later, nothing spent yet.
+ */
+export type DayState = 'before-start' | 'spend-free' | 'spent' | 'open'
+export type DayView = { readonly date: LocalDate; readonly state: DayState }
+
+export type UpcomingItem =
+  | { readonly kind: 'scheduled'; readonly date: LocalDate; readonly movement: Movement }
+  | { readonly kind: 'bill'; readonly date: LocalDate; readonly envelope: FixedEnvelope; readonly amount: Cents; readonly overdue: boolean }
+
+type Flows = { added: number; taken: number; stuffed: number; spent: number }
+type ReadyFlows = { in: number; out: number; income: number; deposits: number; refunds: number; expenses: number }
+type MonthBucket = { readonly envelopes: Map<EnvelopeId, Flows>; readonly ready: ReadyFlows }
+type WalkedMonth = { readonly envelopes: ReadonlyMap<EnvelopeId, EnvelopeMonth>; readonly ready: Cents; readonly returned: Cents }
+
+const NO_FLOWS: Flows = { added: 0, taken: 0, stuffed: 0, spent: 0 }
+
+function inLedgerOrder(a: Movement, b: Movement): number {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1
+  if (a.recordedAt !== b.recordedAt) return a.recordedAt - b.recordedAt
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
+
+export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
+  const { settings, envelopes } = snapshot
+  const thisMonth = monthOf(today)
+  const byId = new Map(envelopes.map((e) => [e.id, e]))
+  const ledger = [...snapshot.movements].sort(inLedgerOrder)
+  const posted = ledger.filter((m) => m.date <= today)
+  const scheduled = ledger.filter((m) => m.date > today)
+  const start = posted.length > 0 ? monthOf(posted[0].date) : thisMonth
+
+  const buckets = new Map<MonthKey, MonthBucket>()
+  const spentOn = new Set<LocalDate>()
+  for (const m of posted) {
+    const month = monthOf(m.date)
+    let bucket = buckets.get(month)
+    if (!bucket) {
+      bucket = { envelopes: new Map(), ready: { in: 0, out: 0, income: 0, deposits: 0, refunds: 0, expenses: 0 } }
+      buckets.set(month, bucket)
+    }
+    const flowsOf = (id: EnvelopeId) => {
+      let flows = bucket.envelopes.get(id)
+      if (!flows) bucket.envelopes.set(id, (flows = { ...NO_FLOWS }))
+      return flows
+    }
+    const { from, to } = flowOf(m)
+    if (from === READY) bucket.ready.out += m.amount
+    else if (isEnvelopeId(from)) flowsOf(from).taken += m.amount
+    if (to === READY) bucket.ready.in += m.amount
+    else if (isEnvelopeId(to)) flowsOf(to).added += m.amount
+    if (m.kind === 'income') {
+      bucket.ready.income += m.amount
+      bucket.ready.deposits += 1
+    } else if (m.kind === 'stuff') {
+      flowsOf(m.to).stuffed += m.amount
+    } else if (m.kind === 'refund') {
+      bucket.ready.refunds += m.amount
+    } else if (m.kind === 'expense') {
+      flowsOf(m.from).spent += m.amount
+      bucket.ready.expenses += m.amount
+      if (byId.get(m.from)?.kind === 'variable') spentOn.add(m.date)
+    }
+  }
+
+  // The month walk: each month starts from last month's ends, minus what returns to ready.
+  const walked: WalkedMonth[] = []
+  const walkTo = (month: MonthKey): WalkedMonth | undefined => {
+    const index = monthsBetween(start, month)
+    if (index < 0) return undefined
+    while (walked.length <= index) {
+      const m = addMonths(start, walked.length)
+      const prev = walked.at(-1)
+      const carries = rolloverInto(settings.rollover, m)
+      const bucket = buckets.get(m)
+      const ends = new Map<EnvelopeId, EnvelopeMonth>()
+      let returnedAll = 0
+      for (const e of envelopes) {
+        const prevEnd = prev?.envelopes.get(e.id)?.balance ?? ZERO
+        const returned = prev && e.kind === 'variable' && !carries ? positivePart(prevEnd) : ZERO
+        const flows = bucket?.envelopes.get(e.id) ?? NO_FLOWS
+        const carriedIn = prevEnd - returned
+        returnedAll += returned
+        ends.set(e.id, {
+          carriedIn: toCents(carriedIn),
+          returned,
+          added: toCents(flows.added),
+          stuffed: toCents(flows.stuffed),
+          spent: toCents(flows.spent),
+          balance: toCents(carriedIn + flows.added - flows.taken),
+        })
+      }
+      const ready = (prev?.ready ?? 0) + returnedAll + (bucket ? bucket.ready.in - bucket.ready.out : 0)
+      walked.push({ envelopes: ends, ready: toCents(ready), returned: toCents(returnedAll) })
+    }
+    return walked[index]
+  }
+
+  const now = walkTo(thisMonth)!
+  const nowBucket = buckets.get(thisMonth)?.ready
+
+  const envelopeMonth = (id: EnvelopeId, month: MonthKey): EnvelopeMonth | undefined => {
+    if (!byId.has(id)) return undefined
+    const empty = { carriedIn: ZERO, returned: ZERO, added: ZERO, stuffed: ZERO, spent: ZERO, balance: ZERO }
+    return walkTo(month)?.envelopes.get(id) ?? empty
+  }
+
+  const views = new Map<EnvelopeId, EnvelopeView>()
+  for (const e of envelopes) views.set(e.id, viewOf(e, now.envelopes.get(e.id)!, today))
+
+  const active = envelopes.filter((e) => !e.archived).sort((a, b) => a.order - b.order)
+  const groups = ENVELOPE_KINDS.map((kind) => {
+    const members = active.filter((e) => e.kind === kind).map((e) => views.get(e.id)!)
+    return { kind, total: sum(members.map((v) => v.balance)), envelopes: members }
+  })
+
+  const positiveTotal = (kind: EnvelopeKind) => sum(groups.find((g) => g.kind === kind)!.envelopes.map((v) => positivePart(v.balance)))
+  const lastStuff = posted.findLastIndex((m) => m.kind === 'stuff')
+  let spentSinceLastStuff: SpentSinceStuff | null = null
+  if (lastStuff >= 0) {
+    const byKind: Record<EnvelopeKind, number> = { variable: 0, fixed: 0, savings: 0 }
+    for (const m of posted.slice(lastStuff + 1)) if (m.kind === 'expense') byKind[byId.get(m.from)!.kind] += m.amount
+    const spent = toCents(byKind.variable + byKind.fixed + byKind.savings)
+    spentSinceLastStuff = {
+      on: posted[lastStuff].date,
+      spent,
+      spentByKind: { variable: toCents(byKind.variable), fixed: toCents(byKind.fixed), savings: toCents(byKind.savings) },
+      bar: { variable: positiveTotal('variable'), fixed: positiveTotal('fixed'), spent },
+    }
+  }
+
+  const firstPosted = posted[0]?.date
+  const dayState = (date: LocalDate): DayState => {
+    if (spentOn.has(date)) return 'spent'
+    if (date >= today) return 'open'
+    if (!firstPosted || date < firstPosted) return 'before-start'
+    return 'spend-free'
+  }
+
+  let spendFreeStreak = 0
+  for (let day = addDays(today, -1); dayState(day) === 'spend-free'; day = addDays(day, -1)) spendFreeStreak++
+
+  const months = new Map<MonthKey, MonthView>()
+  const month = (m: MonthKey): MonthView => {
+    let view = months.get(m)
+    if (view) return view
+    const days = daysOf(m).map((date) => ({ date, state: dayState(date) }))
+    const flows = buckets.get(m)?.ready
+    view = {
+      month: m,
+      days,
+      spendFreeDays: days.filter((d) => d.state === 'spend-free').map((d) => d.date),
+      moneyIn: toCents((flows?.income ?? 0) + (flows?.refunds ?? 0)),
+      moneyOut: toCents(flows?.expenses ?? 0),
+      upcoming: m < thisMonth ? [] : upcomingIn(m),
+    }
+    months.set(m, view)
+    return view
+  }
+
+  const upcomingIn = (m: MonthKey): UpcomingItem[] => {
+    const items: UpcomingItem[] = scheduled.filter((s) => monthOf(s.date) === m).map((movement) => ({ kind: 'scheduled', date: movement.date, movement }))
+    for (const e of active) {
+      if (e.kind !== 'fixed') continue
+      const due = dateIn(m, e.dueDay)
+      const amount = m === thisMonth ? (views.get(e.id) as FixedView).owed : e.bill
+      if (amount > 0) items.push({ kind: 'bill', date: due, envelope: e, amount, overdue: due < today })
+    }
+    return items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  }
+
+  return {
+    today,
+    thisMonth,
+    settings,
+    format: (c) => formatMoney(c, settings.currency),
+    ready: {
+      amount: now.ready,
+      depositsThisMonth: nowBucket?.deposits ?? 0,
+      incomeThisMonth: toCents(nowBucket?.income ?? 0),
+      stuffedThisMonth: toCents(nowBucket?.out ?? 0),
+      returnedThisMonth: toCents((nowBucket ? nowBucket.in - nowBucket.income : 0) + now.returned),
+    },
+    spentSinceLastStuff,
+    groups,
+    envelope: (id) => views.get(id),
+    envelopeMonth,
+    month,
+    spendFreeStreak,
+  }
+}
+
+function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): EnvelopeView {
+  const available = toCents(positivePart(m.carriedIn) + m.added)
+  const left = fraction(m.balance, available)
+  const status: EnvelopeStatus = m.balance < 0 ? 'overspent' : m.balance === 0 ? 'empty' : left < LOW_FRACTION ? 'low' : 'ok'
+  const common = { ...m, available, left, status }
+  switch (envelope.kind) {
+    case 'variable':
+      return { ...common, kind: 'variable', envelope }
+    case 'fixed': {
+      const owed = positivePart(toCents(envelope.bill - m.spent))
+      return { ...common, kind: 'fixed', envelope, due: dateIn(monthOf(today), envelope.dueDay), owed, funded: owed > 0 && m.balance >= owed }
+    }
+    case 'savings': {
+      const monthsLeft = Math.max(1, monthsBetween(monthOf(today), monthOf(envelope.goalDate)))
+      const perMonth = divideUp(positivePart(toCents(envelope.goal - m.carriedIn)), monthsLeft)
+      return {
+        ...common,
+        kind: 'savings',
+        envelope,
+        goalProgress: fraction(m.balance, envelope.goal),
+        reached: m.balance >= envelope.goal,
+        perMonth,
+        stillNeededThisMonth: positivePart(toCents(perMonth - m.added)),
+      }
+    }
+  }
+}
