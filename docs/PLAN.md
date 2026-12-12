@@ -102,14 +102,19 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 - **Tapping the amount** opens a breakdown: income this month, already stuffed, and money returned from envelopes.
 
 **Envelope tiles**
-- **Tap a tile** to open its detail sheet. It shows the balance, the bar, **Stuff / Expense / Move** buttons, the envelope's settings (target, due date, goal) and its transaction list.
-- **Long-press a tile** to edit, reorder (drag) or archive it.
+- **Tap a tile** to open its detail sheet. It shows the balance, the status in words, the bar, this month's numbers (carried in, added, spent), the envelope's settings (target, due date, goal) and **edit** and **archive**. **Stuff / Expense / Move** buttons and the transaction list join it in later phases, so a tap never changes meaning.
+- **Making one.** Each group ends in its own add tile (**+ new envelope**, **+ new bill**, **+ new savings goal**), so the form never asks for the kind. An empty group shows dashed starter tiles (groceries, eating out, fun money, rent due on the 1st, phone bill, emergency fund); tapping one opens the same form filled in. There's no multi-step setup. A brand-new user sees all three groups and a "no envelopes yet" card with one line of help.
+- **The form** is one sheet for create and edit: emoji, name (up to 30 characters, duplicates allowed), then the kind's fields. Money uses the phone's decimal keyboard and accepts "12", "12.5", "$1,234.56"; it refuses a third decimal, negatives and blanks in words under the field. A bill due after the 28th explains that shorter months use their last day. The kind can't change after creation.
+- **Arrange envelopes**, a button under the groups, lists each group with **move earlier / move later** buttons (no long-press or drag, so it works the same by touch, keyboard and VoiceOver) and the archived envelopes with **bring back**, which puts one last in its group.
+- **Archive** hides an envelope and keeps its history. There's no confirm, because bring back undoes it. A positive balance goes back to Ready to Stuff in the same step; archiving is refused, in words, while the envelope is overspent or has scheduled payments.
+- **A bill made after its due day** is first due next month, so a new bill is never overdue on the day it's made.
 - Status at a glance:
   - **Empty ($0):** muted tile with a grey bar, like "Eating Out" in the screenshot.
   - **Low (under 20% left):** the bar turns amber.
-  - **Overspent:** the amount turns red with a "cover it" chip that pulls money from another envelope.
-  - **Fixed and fully funded:** a small ✓ next to the due date.
-- **Group headers** show each group's total and can be collapsed.
+  - **Overspent:** the amount turns red and says "overspent by $X"; a "cover it" chip that pulls money from another envelope comes with moves (Phase 4).
+  - **Fixed and fully funded:** a small ✓ next to the due date. **Paid** this month and **overdue** show in words too.
+  - Every status is in words on the tile and in its VoiceOver name ("rent, $701.42, funded, due dec 31"), never color alone.
+- **Group headers** show each group's total (collapsing them is a later nicety).
 
 ### 2b. Stuff sheet (allocate money)
 
@@ -314,14 +319,14 @@ On iPhone, a PWA **cannot schedule a notification to fire later while the app is
 
 ## 6. Data model (IndexedDB tables)
 
-Code: `src/budget/` (`model.ts` for the stored shapes, `derive.ts` for every derived number). Dexie schema version 1, client-generated string ids, and each row is the domain object itself, so a backup is a straight dump of the tables.
+Code: `src/budget/` (`model.ts` for the stored shapes, `derive.ts` for every derived number). Dexie schema version 2 (version 2 added `createdOn`), client-generated string ids, and each row is the domain object itself, so a backup is a straight dump of the tables.
 
 ```ts
 settings   { id: 'app', currency, weekStart,
              rollover: [{ from: '2027-01', on: false }, …] }   // history, empty = on
              // appearance lives in localStorage, not here (see 2e)
 
-envelopes  { id, kind, name, emoji, order, archived,
+envelopes  { id, kind, name, emoji, order, archived, createdOn,   // createdOn: the day it was made
              monthlyTarget | null,        // kind: 'variable'
              bill, dueDay,                // kind: 'fixed'
              goal, goalDate }             // kind: 'savings'
@@ -329,11 +334,11 @@ envelopes  { id, kind, name, emoji, order, archived,
 movements  { id, kind, date: '2026-12-11', amount, note, recordedAt, …endpoints }
 
 reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, active, lastDoneAt? }
-             // Phase 10 adds this table as schema version 2
+             // Phase 10 adds this table in a later schema version
 ```
 
 - **Money** is whole cents. Every stored amount is positive; the movement's kind says which way it goes.
-- **Envelopes** are a union by kind, so a goal can't sit on a variable envelope. The kind is the group (no groups table) and never changes after creation.
+- **Envelopes** are a union by kind, so a goal can't sit on a variable envelope. The kind is the group (no groups table) and never changes after creation. `createdOn` is set by the store; a fixed envelope's first bill is the first due date on or after it. Upgrading to schema 2 filled it from the envelope's first movement, or the upgrade day.
 - **Movements** are one ledger. Each kind fixes where the money comes from and goes to:
 
 | kind | from → to | can be scheduled |
@@ -356,7 +361,9 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - `isSpendFree(day)` = a finished day, on or after the first movement, with no expense from a variable envelope.
 - `moneyIn` / `moneyOut` = income + refunds / expenses dated in the month, up to today.
 - `savingsNeededPerMonth` = ⌈(goal − balance at month start) ÷ months left⌉, counting this month up to but not including the goal month, at least one. $5,000 by Jun 11 seen in December is $833.34/mo.
-- `upcoming` = scheduled movements, plus each fixed envelope's unpaid bill on its due day (clamped to short months), overdue once the day has passed.
+- `upcoming` = scheduled movements, plus each fixed envelope's unpaid bill on its due day (clamped to short months), overdue once the day has passed, starting from its first bill month.
+- `billStatus` = paid (this month's bill is spent) › overdue (due date passed) › funded (balance covers what's owed) › upcoming.
+- `archivePlan(id)` = whether an envelope can be archived and how much it returns to Ready to Stuff.
 
 ---
 
@@ -382,7 +389,7 @@ Each phase ends with something that runs on a phone.
 ### Phase 3: Envelopes screen
 - Group sections with totals; variable and fixed tiles in 2 columns; full-width savings tiles; progress bars; empty, low and overspent states.
 - Create and edit an envelope (kind, emoji, name, target, bill amount and due day, goal and date); reorder; archive.
-- ✅ **Done when:** you can rebuild the screenshot's envelope list in the app, and a new envelope is still there after a reload.
+- ✅ **Done when:** you can rebuild the screenshot's envelope list in the app, and a new envelope is still there after a reload. Proven by the verify-stash `envelopes` journey in WebKit, light and dark: it builds the list through starters, add tiles and the form, edits, arranges, archives and brings back, reloads, watches a second tab follow, and moves the clock so a bill turns overdue. Amounts stay $0.00 until stuffing lands in Phase 5, so low, overspent, funded, paid and goal reached are proven by unit and render tests.
 
 ### Phase 4: + sheet (expense / move / income)
 - Full-screen sheet, segmented control, big amount, custom keypad, date chip, note, envelope picker with a live balance bar.

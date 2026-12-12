@@ -47,7 +47,7 @@ Preconditions:
 
 ## Gotchas
 
-- There is no way to put money in an envelope yet (stuffing arrives in Phase 4), so the journey's tiles all read $0.00. Low, overspent, funded, paid and goal reached are proven by unit tests, not the browser: `src/envelopes/present.test.ts` ("variable envelopes", "fixed envelopes", "savings envelopes") and `src/envelopes/EnvelopeTile.test.tsx` ("shows … in words on the tile and in its name"). For a look at the screenshot budget with money in it, open `?seed` on a dev instance; that is arrangement only, never proof.
+- There is no way to put money in an envelope yet (stuffing arrives in Phase 5), so the journey's tiles all read $0.00. Low, overspent, funded, paid and goal reached are proven by unit tests, not the browser: `src/envelopes/present.test.ts` ("variable envelopes", "fixed envelopes", "savings envelopes") and `src/envelopes/EnvelopeTile.test.tsx` ("shows … in words on the tile and in its name"). For a look at the screenshot budget with money in it, open `?seed` on a dev instance; that is arrangement only, never proof.
 - A full-page screenshot draws the floating bar where the viewport is, over whatever is there. Scroll the part you need clear of it before `shot`. While a sheet is open `shot` captures the viewport instead.
 - Tile names include the amount and status, so match tiles with a `^name,` pattern and other buttons with `exact: true` (`edit` also matches `credit card, …`).
 - Starter tiles show only while their group is empty; after the first groceries, eating out and fun money come from `new envelope`.
