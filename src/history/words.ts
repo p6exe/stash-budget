@@ -1,4 +1,5 @@
 // Every sentence about an entry. The card's last line, the lists and undo all read the same words.
+import { sameRows } from '../budget/change.ts'
 import type { Budget } from '../budget/derive.ts'
 import { effectOn, entryFrom, type Entry } from '../budget/entries.ts'
 import { READY, entryOf, flowOf, isEnvelopeId, type EnvelopeId, type Pot, type Receipt } from '../budget/model.ts'
@@ -62,11 +63,16 @@ export function receiptWords(receipt: Receipt, budget: Context, locale?: string)
   const was = entryIn(receipt.was)
   const now = entryIn(receipt.now)
   if (!was) return entryWords(now!, budget, locale)
-  const income = (entry: Entry) => (entry.kind === 'income' ? ' of income' : '')
-  const says = now ? `changed to ${what(now, budget)}${income(now)}${now.date !== budget.today ? `, dated ${day(now, budget.today, locale)}` : ''}` : `deleted ${what(was, budget)}${income(was)}`
+  const dated = (entry: Entry) => (entry.date === budget.today ? '' : `, ${entry.date > budget.today ? 'scheduled for' : 'dated'} ${day(entry, budget.today, locale)}`)
+  const says = !now ? `deleted ${whatWas(was, budget)}` : onlyNote(receipt) ? `changed the note on ${whatWas(now, budget)}` : `changed to ${whatWas(now, budget)}${dated(now)}`
   const pots = new Set([...receipt.was, ...receipt.now].flatMap((m) => Object.values(flowOf(m))).filter((a): a is Pot => a === READY || isEnvelopeId(a)))
   return [says, ...[...pots].filter((pot) => budget.balance(pot) < 0).map((pot) => shortWords(pot, budget))].join('. ')
 }
+
+/** `what` away from its verb, where a bare amount wouldn't say it was income. */
+const whatWas = (entry: Entry, budget: Context) => `${what(entry, budget)}${entry.kind === 'income' ? ' of income' : ''}`
+
+const onlyNote = ({ was, now }: Receipt) => sameRows(now.map((m) => ({ ...m, note: '' })), was.map((m) => ({ ...m, note: '' })))
 
 /** "groceries is overspent by $5.00", "ready to stuff is $300.00 short". */
 function shortWords(pot: Pot, budget: Context): string {
@@ -78,7 +84,8 @@ function shortWords(pot: Pot, budget: Context): string {
 export function undoneWords(receipt: Receipt, budget: Context): string {
   const was = entryIn(receipt.was)
   const now = entryIn(receipt.now)
-  if (was) return now ? `undone. it's ${what(was, budget)} again` : `undone. ${what(was, budget)} is back`
+  if (was && !now) return `undone. ${whatWas(was, budget)} is back`
+  if (was) return onlyNote(receipt) ? 'undone. the note is as it was' : `undone. it's ${whatWas(was, budget)} again`
   const amount = budget.format(now!.amount)
   if (now!.date > budget.today) return `undone. ${amount} is no longer scheduled`
   switch (now!.kind) {
@@ -161,7 +168,7 @@ function seenFrom(pot: Pot, entry: Entry, budget: Context): Seen {
 }
 
 function stuffed(entry: Extract<Entry, { kind: 'stuffing' }>, budget: Context): Pick<Seen, 'title' | 'detail'> {
-  const names = entry.rows.map((m) => potName(m.to, budget))
+  const names = entry.rows.toSorted((a, b) => b.amount - a.amount).map((m) => potName(m.to, budget))
   if (names.length === 1) return { title: `stuffed ${names[0]}`, detail: null }
   const listed = names.length <= 3 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
   return { title: `stuffed ${names.length} envelopes`, detail: listed }
