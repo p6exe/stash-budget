@@ -55,10 +55,22 @@
   color: var(--danger);
 }
 
-.stuff {
+.actionsForMoney {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin-block-start: 16px;
+}
+
+.trio {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.trio > * {
+  min-block-size: 50px;
+  padding: 0 8px;
 }
 
 .rows {

@@ -1,14 +1,18 @@
-// Tapping a tile opens this: the envelope's own sheet, with what exists today (balance, status,
-// stuff, this month, settings, edit, archive). Phase 4 adds expense, move and history to it, so a
-// tap never changes meaning.
+// Tapping a tile opens this: the envelope's balance and status, what can be done with its money,
+// this month, its transactions, its settings, edit and archive.
 import { useId, useState, type ReactNode } from 'react'
-import type { EnvelopeView } from '../budget/derive.ts'
-import { newMovementId, type EnvelopeId } from '../budget/model.ts'
+import type { Budget, EnvelopeView } from '../budget/derive.ts'
+import { newMovementId } from '../budget/model.ts'
 import { toCents } from '../budget/money.ts'
 import { rejectionMessage } from '../budget/messages.ts'
 import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { useSave, type Save } from '../budget/useSave.ts'
+import { coverStart, type EntryStart } from '../entry/form.ts'
+import { EntryList } from '../history/EntryList.tsx'
+import { SHEET_UNDO_ID } from '../history/rows.ts'
+import { UndoLine } from '../history/UndoLine.tsx'
+import { useUndo } from '../history/useUndo.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
 import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
@@ -22,6 +26,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
   const saving = useSave()
   const { budget } = saving
   const { open } = useSheets()
+  const undo = useUndo({ pot: sheet.id })
   const view = budget.envelope(sheet.id)
   if (!view) {
     return (
@@ -35,7 +40,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
   const p = present(view, budget)
   const movedOut = toCents(view.added - view.putIn)
   return (
-    <SheetDialog title={envelope.name}>
+    <SheetDialog title={envelope.name} dock={undo.shown && <UndoLine undo={undo} id={SHEET_UNDO_ID} />}>
       <div className={styles.hero} data-tone={p.tone}>
         <span className={styles.heroEmoji} aria-hidden="true">
           {envelope.emoji}
@@ -48,7 +53,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
         <Bar value={p.bar} />
       </div>
 
-      {!envelope.archived && <StuffAction id={envelope.id} canStuff={budget.ready.amount > 0} />}
+      {!envelope.archived && <MoneyActions view={view} budget={budget} />}
 
       <Rows title="this month">
         <Row label="carried in" value={budget.format(view.carriedIn)} />
@@ -57,10 +62,18 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
         <Row label="spent" value={budget.format(view.spent)} />
       </Rows>
 
+      <div className={styles.rows}>
+        <EntryList pot={envelope.id} first={5} />
+      </div>
+
       <Rows title="settings">
         <SettingRows view={view} />
         <Row label="made" value={shortDate(envelope.createdOn, undefined, { year: envelope.createdOn.slice(0, 4) !== budget.today.slice(0, 4) })} />
       </Rows>
+
+      <p className={controls.srOnly} role="status">
+        {undo.said}
+      </p>
 
       <div className={styles.actions}>
         <button type="button" id="envelope-edit" className={controls.secondary} aria-haspopup="dialog" onClick={() => open({ kind: 'envelope-form', start: { mode: 'edit', id: envelope.id } })}>
@@ -72,20 +85,37 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
   )
 }
 
-/** With nothing ready it stays and says what to do first. */
-function StuffAction({ id, canStuff }: { id: EnvelopeId; canStuff: boolean }) {
+/** One accent button at a time: the one that answers what the balance asks for. Stuff is there only while there is money for it, as on the card. */
+function MoneyActions({ view: { envelope, balance }, budget }: { view: EnvelopeView; budget: Budget }) {
   const { open } = useSheets()
-  const noteId = useId()
+  const { id } = envelope
+  const canStuff = budget.ready.amount > 0
+  const main = balance < 0 ? 'cover' : balance === 0 && canStuff ? 'stuff' : 'expense'
+  const start = (action: string, start: EntryStart) => ({
+    id: `envelope-${action}`,
+    className: action === main ? controls.primary : controls.secondary,
+    onClick: () => open({ kind: 'entry', start }),
+  })
   return (
-    <div className={styles.stuff}>
-      <button type="button" id="envelope-stuff" className={controls.primary} aria-haspopup="dialog" aria-disabled={!canStuff} aria-describedby={canStuff ? undefined : noteId} onClick={() => canStuff && open({ kind: 'stuff', at: id })}>
-        stuff
-      </button>
-      {!canStuff && (
-        <p id={noteId} className={styles.actionNote}>
-          nothing is ready to stuff. add income first.
-        </p>
+    <div className={styles.actionsForMoney}>
+      {balance < 0 && (
+        <button type="button" aria-haspopup="dialog" {...start('cover', coverStart(budget, id))}>
+          cover {budget.format(toCents(-balance))}
+        </button>
       )}
+      <div className={styles.trio}>
+        <button type="button" aria-haspopup="dialog" {...start('expense', { mode: 'new', kind: 'expense', from: id })}>
+          expense
+        </button>
+        <button type="button" aria-haspopup="dialog" {...start('move', { mode: 'new', kind: 'move', [balance > 0 ? 'from' : 'to']: id })}>
+          move
+        </button>
+        {canStuff && (
+          <button type="button" id="envelope-stuff" className={main === 'stuff' ? controls.primary : controls.secondary} aria-haspopup="dialog" onClick={() => open({ kind: 'stuff', at: id })}>
+            stuff
+          </button>
+        )}
+      </div>
     </div>
   )
 }
