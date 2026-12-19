@@ -26,7 +26,7 @@ export function BudgetCard() {
           </p>
         ))}
         <div className={styles.buttons}>
-          <button type="button" className={urgent ? controls.primary : controls.secondary} aria-haspopup="dialog" onClick={() => open({ kind: 'add', entry: 'income' })}>
+          <button type="button" className={urgent ? controls.primary : controls.secondary} aria-haspopup="dialog" onClick={() => open({ kind: 'entry', start: { mode: 'new', kind: 'income' } })}>
             + income
           </button>
           {card.canStuff && (

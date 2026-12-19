@@ -4,11 +4,12 @@
 // today's budget, where it was scrolled to.
 import { createContext, use, type ComponentType } from 'react'
 import type { EnvelopeId } from '../budget/model.ts'
+import type { EntryStart } from '../entry/form.ts'
 import type { FormStart } from '../envelopes/form.ts'
 
 export type Sheet =
-  /** Log one movement. Expense and move join `entry` in Phase 4. */
-  | { readonly kind: 'add'; readonly entry: 'income' }
+  /** The one entry form: a new expense, move or income, or an old one to edit or delete. */
+  | { readonly kind: 'entry'; readonly start: EntryStart }
   /** Split ready to stuff across envelopes. `at` starts on that envelope's amount. */
   | { readonly kind: 'stuff'; readonly at?: EnvelopeId }
   | { readonly kind: 'settings' }

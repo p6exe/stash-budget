@@ -15,6 +15,8 @@ type Props = {
   readonly switcher?: ReactNode
   /** Back inside this sheet. Comes before the sheet underneath. */
   readonly onBack?: () => void
+  /** Names a second view inside this sheet. Going to it starts at the top, with focus on the dialog. */
+  readonly view?: string
   readonly children: ReactNode
   /** Pinned under the title: the number that must stay in view. */
   readonly lead?: ReactNode
@@ -24,7 +26,7 @@ type Props = {
   readonly initialFocus?: RefObject<HTMLElement | null>
 }
 
-export function SheetDialog({ title, switcher, onBack, children, lead, dock, initialFocus }: Props) {
+export function SheetDialog({ title, switcher, onBack, view, children, lead, dock, initialFocus }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -57,6 +59,14 @@ export function SheetDialog({ title, switcher, onBack, children, lead, dock, ini
       dialog.close()
     }
   }, [initialFocus, memory, named])
+
+  const shown = useRef(view)
+  useLayoutEffect(() => {
+    if (shown.current === view) return
+    shown.current = view
+    for (const el of [ref.current!, body.current!]) el.scrollTop = 0
+    ref.current!.focus()
+  }, [view])
 
   return (
     <dialog

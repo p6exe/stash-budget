@@ -11,7 +11,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   const { card, addSheet, button } = app
   const amountField = addSheet.getByLabel('amount', { exact: true })
   const typed = () => amountField.inputValue()
-  const save = (root = addSheet) => root.getByRole('button', { name: /^(add|schedule) \$|^enter an amount$/ })
+  const save = (root = addSheet) => root.getByRole('button', { name: /^(add|schedule) \$|^enter an amount$|^pick another date$/ })
   const cardSays = (text) => until(() => card.getByText(text, { exact: true }).isVisible(), `the card says "${text}"`)
   const spoken = async () => (await card.getByRole('status').textContent()) ?? ''
   const onHeading = () => until(async () => (await app.focused()).startsWith('ready to stuff'), 'focus is on the card heading')

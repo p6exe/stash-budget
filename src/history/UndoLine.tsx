@@ -2,17 +2,15 @@
 // and the dock of a sheet about one pot.
 import controls from '../shell/controls.module.css'
 import type { Undo } from './useUndo.ts'
+import { UNDO_ID } from './rows.ts'
 import styles from './History.module.css'
 
-/** Where focus goes after a delete: the line that says what is gone and offers it back. */
-export const UNDO_ID = 'undo-line'
-
-export function UndoLine({ undo: { offers, phase, failure, press } }: { undo: Undo }) {
+export function UndoLine({ undo: { offers, phase, failure, press }, id = UNDO_ID }: { undo: Undo; id?: string }) {
   return (
     <>
       {offers && (
         <div className={styles.undo}>
-          <span id={UNDO_ID} tabIndex={-1} className={styles.did}>
+          <span id={id} tabIndex={-1} className={styles.did}>
             {offers}
           </span>
           <button type="button" className={controls.chip} aria-label={phase === 'saved' ? undefined : `undo: ${offers}`} aria-disabled={phase !== 'idle'} onClick={press}>
