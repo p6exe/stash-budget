@@ -103,5 +103,6 @@ Kills only the process tree this harness started (by the pid in `.verify/instanc
 | Path | What it is |
 |---|---|
 | `scripts/stash.mjs` | The harness: `launch`, `doctor`, `run`, `cleanup` (run through `npm run verify -s -- <command>`) |
+| `scripts/app.mjs` | Steps the money journeys share: add an envelope, add income, type on the keypad, read the card and tiles |
 | `journeys/*.mjs` | One runnable journey per feature |
 | `features/*.md` | The feature map |

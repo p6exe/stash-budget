@@ -27,7 +27,7 @@ Preconditions:
 - **Settings and Escape.** The journey opens button `settings` from the keyboard, checks dialog `settings` and its placeholder, presses Escape, and checks it closed with focus back on `settings`. It then taps `settings` again to prove it reopens.
 - **Safe area.** With `--safe-top: 59px` simulated, the journey checks the close button starts below 59px and is at least 44×44.
 - **URL and history.** At the end the hash is empty and `history.length` is unchanged.
-- **Proof.** `add-sheet.aria.txt` shows dialog `add` with heading and close button; `01-add-sheet.png`, `02-add-closed.png`, `03-settings-sheet.png` and `04-settings-simulated-insets.png` show each step.
+- **Proof.** `add-sheet.aria.txt` shows dialog `add income` with heading and close button; `01-add-sheet.png`, `02-add-closed.png`, `03-settings-sheet.png` and `04-settings-simulated-insets.png` show each step.
 
 ## Gotchas
 

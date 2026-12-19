@@ -9,7 +9,7 @@ export const meta = { mode: 'preview' }
 const DEC_20 = new Date('2026-12-20T12:00:00')
 const JAN_19 = new Date('2027-01-19T12:00:00')
 
-export default async function ({ page, context, url, shot, aria, check, log }) {
+export default async function ({ page, context, url, shot, aria, check, until, log }) {
   await page.clock.setFixedTime(DEC_20)
   await page.goto(url)
   await page.getByRole('heading', { level: 2, name: 'no envelopes yet' }).waitFor()
@@ -26,6 +26,8 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
 
   // New user: every group shows, with starters for each.
   for (const g of ['variable envelopes', 'fixed envelopes', 'savings envelopes']) check(await group(g).isVisible(), `${g} shows with no envelopes`)
+  const order = await page.getByRole('main').getByRole('region').evaluateAll((regions) => regions.map((r) => r.getAttribute('aria-label') ?? document.getElementById(r.getAttribute('aria-labelledby')).textContent))
+  check(order[0].startsWith('ready to stuff') && order.length === 4, 'the budget card comes first, above the groups')
   for (const starter of ['groceries', 'eating out', 'fun money', 'rent', 'phone bill', 'emergency fund'])
     check(await page.getByRole('button', { name: `add ${starter}` }).isVisible(), `starter tile "add ${starter}"`)
   check(await page.getByRole('button', { name: 'new envelope' }).isVisible(), 'variable group ends in "new envelope"')
@@ -51,10 +53,7 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
   await dialog.getByLabel('monthly target').fill('100')
   await shot('groceries-form')
   await save(dialog)
-  const landed = await page
-    .waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('groceries,'), null, { timeout: 2000 })
-    .then(() => true, () => false)
-  check(landed, `focus lands on the new tile: "${await focusedName()}"`)
+  await until(async () => (await focusedName()).startsWith('groceries,'), 'focus lands on the new tile')
   check(!(await page.getByRole('button', { name: 'add eating out' }).isVisible()), 'starters leave a group once it has an envelope')
 
   // Errors: say what is wrong under each field and focus the first.
@@ -161,9 +160,15 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
   await dialog.waitFor()
   check(await dialog.getByText("the kind can't change").isVisible(), "the edit form says the kind can't change")
   await dialog.getByLabel('monthly target').fill('120')
-  await dialog.getByRole('button', { name: 'save', exact: true }).click()
-  sheet = page.getByRole('dialog', { name: 'groceries' })
+  // A double tap: save sits at the bottom of the form, where edit and archive are on the sheet behind it.
+  const saveBox = await dialog.getByRole('button', { name: 'save', exact: true }).boundingBox()
+  const spot = [saveBox.x + saveBox.width / 2, saveBox.y + saveBox.height / 2]
+  await page.mouse.click(...spot)
+  await new Promise((r) => setTimeout(r, 180))
+  await page.mouse.click(...spot)
+  sheet = page.getByRole('dialog', { name: 'groceries', exact: true })
   await sheet.getByText('$120.00').waitFor()
+  check((await page.getByRole('dialog').count()) === 1, 'the second tap pressed nothing on the sheet behind it')
   check(await sheet.getByText('$120.00').isVisible(), 'saving an edit returns to the sheet with the new target')
   await shot('edited')
   await sheet.getByRole('button', { name: 'close' }).click()
@@ -195,7 +200,7 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
   await sheet.waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'arrange envelopes · 1 archived' }).waitFor()
   check(!(await tile('fun money').count()), 'fun money is gone from the screen')
-  check((await focusedName()).startsWith('arrange envelopes'), 'focus lands on arrange envelopes')
+  await until(async () => (await focusedName()).startsWith('arrange envelopes'), 'focus lands on arrange envelopes')
   await shot('archived')
 
   await arrange.click()
@@ -228,13 +233,7 @@ export default async function ({ page, context, url, shot, aria, check, log }) {
   sheet = page.getByRole('dialog', { name: 'arrange envelopes' })
   await sheet.getByRole('button', { name: 'move student loan earlier' }).click()
   await sheet.getByRole('status').getByText('student loan moved to 2 of 3').waitFor()
-  await other
-    .waitForFunction(() => {
-      const region = [...document.querySelectorAll('section')].find((s) => s.textContent.startsWith('fixed envelopes'))
-      return [...region.querySelectorAll('button[aria-label*=","]')].map((b) => b.getAttribute('aria-label').split(',')[0]).join() === 'rent,student loan,phone bill'
-    })
-    .catch(() => {})
-  check((await names('fixed envelopes', other)).join() === 'rent,student loan,phone bill', 'the second tab shows the new order without a reload')
+  await until(async () => (await names('fixed envelopes', other)).join() === 'rent,student loan,phone bill', 'the second tab shows the new order without a reload')
   await other.close()
   await sheet.getByRole('button', { name: 'close' }).click()
 

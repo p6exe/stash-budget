@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. The app is early (Phase 3 of docs/PLAN.md). Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 3 and 5 of docs/PLAN.md are in; Phase 4 (spending and moving money) comes next. Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -16,6 +16,7 @@ This directory is the maintained source for verifying what a Stash user can see 
 - Default to WebKit as an iPhone 15. Use `--browser chromium` only to compare, and say so.
 - Prefer ARIA roles and accessible names (`getByRole`, `getByLabel`), using the app's exact lowercase labels.
 - Treat commands as literal; keep quoted names unchanged.
+- After anything that saves, wait with `until`, never a fixed sleep. The money journeys share `scripts/app.mjs`, which adds envelopes and income and reads the card and tiles through the same UI a person uses.
 
 ## Proof and skip reporting
 
@@ -40,8 +41,10 @@ Keep implementation details out. Name only user paths, stable handles, required 
 
 - [App shell](./shell.md) covers opening the app: header, floating tab bar, empty state, targets, safe areas and focus.
 - [Envelopes](./envelopes.md) covers the home screen's groups and tiles, making and editing envelopes, arranging, archiving and bringing back, and bills turning overdue.
+- [Income](./income.md) covers adding income today, in the past or scheduled, the keypad, what the budget card says, and undo.
+- [Stuffing](./stuffing.md) covers the stuff sheet: typing amounts, quick fills, running short or over, stuffing from an envelope, undo and two tabs at once.
 - [Tabs](./tabs.md) covers switching between envelopes and overview, reload and history behavior.
-- [Sheets](./sheets.md) covers the add and settings sheets: opening, closing, focus and the one-sheet rule.
+- [Sheets](./sheets.md) covers the sheets + and ⋯ open: opening, closing, focus and the one-sheet rule.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.
 - [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.
 - [On-device storage](./storage.md) covers the IndexedDB database opening online and offline, and the dev seed staying out of production.
