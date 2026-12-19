@@ -1,0 +1,101 @@
+/* The buttons, fields and notes every sheet uses. */
+
+.primary {
+  inline-size: 100%;
+  min-block-size: 54px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-display);
+  /* 19px at 900 is large text, where onAccent only has to reach 3:1. Smaller text never goes on accent. */
+  font-size: 1.1875rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  transition: scale 120ms ease;
+}
+
+.primary:active {
+  scale: 0.98;
+}
+
+/* Waiting for something, unlike a press in progress, which keeps its color. */
+.primary[aria-disabled='true']:not([data-phase='saving'], [data-phase='saved']) {
+  background: var(--line);
+  color: var(--muted);
+  scale: none;
+}
+
+.secondary {
+  min-block-size: 50px;
+  padding: 0 18px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.secondary[aria-disabled='true'] {
+  color: var(--muted);
+}
+
+/* 16px text: iOS zooms the page into any smaller field. */
+.input,
+.money {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 50px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.input:focus,
+.money:focus-within {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.input[aria-invalid='true'],
+.money:has([aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+select.input {
+  appearance: none;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.failure {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

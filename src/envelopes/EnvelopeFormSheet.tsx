@@ -6,14 +6,16 @@ import { flushSync } from 'react-dom'
 import { addDays } from '../budget/dates.ts'
 import { currencySymbol } from '../budget/money.ts'
 import { newEnvelopeId, type Envelope, type EnvelopeKind } from '../budget/model.ts'
-import { RecordError, store } from '../budget/store.ts'
+import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
+import { useSave } from '../budget/useSave.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
+import controls from '../shell/controls.module.css'
+import { SaveButton } from '../shell/SaveButton.tsx'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets, type SheetProps } from '../shell/sheets.ts'
 import { KIND_FIELDS, NAME_MAX, readForm, valuesOf, type FieldErrors, type FieldName, type FormValues, type KindField } from './form.ts'
 import { EMOJI_CHOICES, KIND_COPY, tileId, type EnvelopeSeed } from './kinds.ts'
-import { rejectionMessage } from './messages.ts'
 import { ordinal } from './present.ts'
 import styles from './Sheets.module.css'
 
@@ -33,15 +35,13 @@ export function EnvelopeFormSheet({ sheet, close }: SheetProps<'envelope-form'>)
 }
 
 function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: EnvelopeSeed | Envelope; close: (focusId?: string) => void }) {
-  const budget = useBudget()
+  const { budget, save, phase, failure } = useSave()
   const { open } = useSheets()
   const original = 'id' in from ? from : undefined
   const [id] = useState(() => original?.id ?? newEnvelopeId())
   const [title] = useState(() => (original ? `edit ${original.name}` : KIND_COPY[kind].add))
   const [values, setValues] = useState<FormValues>(() => valuesOf(from))
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [failure, setFailure] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
   const [picking, setPicking] = useState(false)
   const formId = useId()
   const fieldId = (field: FieldName) => `${formId}-${field}`
@@ -53,7 +53,6 @@ function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: Envelop
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (saving) return
     const result = readForm(kind, id, values, { today: budget.today, original })
     if (!result.ok) {
       // Rendered synchronously so the errors and the focus move arrive together, and a
@@ -64,26 +63,33 @@ function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: Envelop
       })
       const input = document.getElementById(result.first === 'emoji' ? `${formId}-other-emoji` : fieldId(result.first))
       input?.focus({ preventScroll: true })
-      // Centered, so the field's error line stays clear of the sticky save button.
+      // Centered, so the field's error line is in view too.
       input?.parentElement?.scrollIntoView({ block: 'center' })
       return
     }
-    setSaving(true)
-    setFailure(null)
-    try {
-      await store.saveEnvelope(result.draft, budget.today)
-    } catch (error) {
-      setFailure(error instanceof RecordError ? rejectionMessage(error.rejection, budget) : "that didn't save. try again")
-      setSaving(false)
-      return
-    }
+    if (!(await save(() => store.saveEnvelope(result.draft, budget.today)))) return
     if (original) open({ kind: 'envelope', id })
     else close(tileId(id))
   }
 
   return (
-    <SheetDialog title={title} onClose={() => close()}>
-      <form className={styles.form} noValidate onSubmit={submit}>
+    <SheetDialog
+      title={title}
+      onClose={() => close()}
+      dock={
+        <>
+          {failure && (
+            <p className={controls.failure} role="alert">
+              {failure}
+            </p>
+          )}
+          <SaveButton type="submit" form={formId} phase={phase} done="saved">
+            save
+          </SaveButton>
+        </>
+      }
+    >
+      <form id={formId} className={styles.form} noValidate onSubmit={submit}>
         {original && <p className={styles.kindLine}>{KIND_COPY[kind].noun} · the kind can't change</p>}
 
         <div className={styles.identity}>
@@ -101,7 +107,7 @@ function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: Envelop
           </button>
           <Field id={fieldId('name')} label="name" error={errors.name}>
             {(props) => (
-              <input {...props} className={styles.input} value={values.name} maxLength={NAME_MAX} autoComplete="off" enterKeyHint="next" onChange={(e) => set('name')(e.target.value)} />
+              <input {...props} className={controls.input} value={values.name} maxLength={NAME_MAX} autoComplete="off" enterKeyHint="next" onChange={(e) => set('name')(e.target.value)} />
             )}
           </Field>
         </div>
@@ -113,17 +119,6 @@ function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: Envelop
             {(props) => <KindControl name={name} control={props} value={values[name]} onChange={set(name)} />}
           </Field>
         ))}
-
-        {failure && (
-          <p className={styles.failure} role="alert">
-            {failure}
-          </p>
-        )}
-        <div className={styles.footer}>
-          <button type="submit" className={styles.primary} aria-disabled={saving}>
-            save
-          </button>
-        </div>
       </form>
     </SheetDialog>
   )
@@ -140,7 +135,7 @@ function Field({ id, label, hint, error, children }: { id: string; label: string
       </label>
       {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': described || undefined })}
       {hint && (
-        <p id={`${id}-hint`} className={styles.hint}>
+        <p id={`${id}-hint`} className={controls.hint}>
           {hint}
         </p>
       )}
@@ -176,7 +171,7 @@ function KindControl({ name, control, value, onChange }: { name: KindField; cont
       return <MoneyInput {...control} symbol={currencySymbol(budget.settings.currency)} value={value} onChange={onChange} />
     case 'dueDay':
       return (
-        <select {...control} className={styles.input} value={value} onChange={(e) => onChange(e.target.value)}>
+        <select {...control} className={controls.input} value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="">pick a day</option>
           {Array.from({ length: 31 }, (_, i) => (
             <option key={i} value={String(i + 1)}>
@@ -186,13 +181,13 @@ function KindControl({ name, control, value, onChange }: { name: KindField; cont
         </select>
       )
     case 'goalDate':
-      return <input {...control} type="date" className={styles.input} min={addDays(budget.today, 1)} value={value} onChange={(e) => onChange(e.target.value)} />
+      return <input {...control} type="date" className={controls.input} min={addDays(budget.today, 1)} value={value} onChange={(e) => onChange(e.target.value)} />
   }
 }
 
 function MoneyInput({ symbol, value, onChange, ...props }: ControlProps & { symbol: string; value: string; onChange: (v: string) => void }) {
   return (
-    <div className={styles.money}>
+    <div className={`${controls.money} ${styles.money}`}>
       <span className={styles.symbol} aria-hidden="true">
         {symbol}
       </span>
@@ -216,7 +211,7 @@ function EmojiPicker({ id, otherId, value, error, onChange }: { id: string; othe
       </div>
       <input
         id={otherId}
-        className={styles.input}
+        className={controls.input}
         aria-label="other emoji"
         placeholder="or type any emoji"
         aria-invalid={error ? true : undefined}

@@ -38,9 +38,11 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
     }
     // A new tile renders only once the store's change reaches the page, which can be after the
     // sheet is gone: wait briefly for it, unless focus has gone somewhere on purpose meanwhile.
+    // The opener doesn't count: closing a dialog puts focus back there by itself.
     const tryFocus = () => {
       const el = document.getElementById(focusId)
-      const free = document.activeElement === document.body || document.activeElement === null
+      const at = document.activeElement
+      const free = at === document.body || at === null || at === target
       if (el && free) el.focus({ preventScroll: true })
       return !!el || !free
     }

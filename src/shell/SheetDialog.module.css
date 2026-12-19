@@ -1,4 +1,4 @@
-/* Full screen, in the top layer above the floating bar. */
+/* Full screen, in the top layer above the floating bar. A column where only the body scrolls. */
 .sheet {
   position: fixed;
   inset: 0;
@@ -12,8 +12,12 @@
   border: 0;
   background: var(--bg);
   color: var(--text);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
 }
 
 .sheet:focus {
@@ -25,6 +29,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px var(--page-pad);
+  flex: none;
 }
 
 .title {
@@ -47,6 +52,43 @@
   box-shadow: 0 2px 8px var(--shadow);
 }
 
+.lead {
+  flex: none;
+  padding: 0 var(--page-pad) 8px;
+  border-block-end: 1px solid var(--line);
+}
+
 .body {
+  position: relative; /* keeps visually hidden text inside the part that scrolls */
+  flex: 1;
+  min-block-size: 0;
   padding: 4px var(--page-pad) var(--page-pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lead + .body {
+  padding-block-start: 12px;
+}
+
+.dock {
+  position: relative;
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 8px var(--page-pad) 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+/* A phone on its side has no room to pin anything: the whole sheet scrolls instead. */
+@media (max-height: 480px) {
+  .sheet {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .body {
+    flex: none;
+    overflow: visible;
+  }
 }

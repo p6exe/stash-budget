@@ -3,14 +3,15 @@
 // before the list re-renders moves once.
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { EnvelopeGroup, EnvelopeView } from '../budget/derive.ts'
-import { RecordError, store } from '../budget/store.ts'
+import { failureMessage } from '../budget/messages.ts'
+import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
 import { ArrowDownIcon, ArrowUpIcon } from '../shell/icons.tsx'
+import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import type { SheetProps } from '../shell/sheets.ts'
 import { KIND_COPY } from './kinds.ts'
-import { rejectionMessage } from './messages.ts'
 import styles from './Sheets.module.css'
 
 const buttonId = (view: EnvelopeView, direction: 'earlier' | 'later') => `arrange-${view.envelope.id}-${direction}`
@@ -36,7 +37,7 @@ export function ArrangeSheet({ close }: SheetProps<'arrange'>) {
       refocus.current = focusId
       setSaid(words)
     } catch (error) {
-      setFailure(error instanceof RecordError ? rejectionMessage(error.rejection, budget) : "that didn't save. try again")
+      setFailure(failureMessage(error, budget))
     }
   }
 
@@ -83,11 +84,11 @@ export function ArrangeSheet({ close }: SheetProps<'arrange'>) {
         </section>
       )}
       {failure && (
-        <p className={styles.failure} role="alert">
+        <p className={controls.failure} role="alert">
           {failure}
         </p>
       )}
-      <p className={styles.srOnly} role="status">
+      <p className={controls.srOnly} role="status">
         {said}
       </p>
     </SheetDialog>

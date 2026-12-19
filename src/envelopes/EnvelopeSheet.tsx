@@ -5,19 +5,22 @@ import { useId, useState, type ReactNode } from 'react'
 import type { EnvelopeView } from '../budget/derive.ts'
 import { newMovementId } from '../budget/model.ts'
 import { toCents } from '../budget/money.ts'
-import { RecordError, store } from '../budget/store.ts'
+import { rejectionMessage } from '../budget/messages.ts'
+import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
+import { useSave, type Save } from '../budget/useSave.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
+import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets, type SheetProps } from '../shell/sheets.ts'
 import { Bar } from './EnvelopeTile.tsx'
 import { ARRANGE_ID } from './kinds.ts'
-import { rejectionMessage } from './messages.ts'
 import { ordinal, present, shortDate } from './present.ts'
 import styles from './Sheets.module.css'
 
 export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
-  const budget = useBudget()
+  const saving = useSave()
+  const { budget } = saving
   const { open } = useSheets()
   const view = budget.envelope(sheet.id)
   if (!view) {
@@ -58,46 +61,38 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
       </Rows>
 
       <div className={styles.actions}>
-        <button type="button" className={styles.secondary} onClick={() => open({ kind: 'envelope-form', start: { mode: 'edit', id: envelope.id } })}>
+        <button type="button" className={controls.secondary} onClick={() => open({ kind: 'envelope-form', start: { mode: 'edit', id: envelope.id } })}>
           edit
         </button>
-        {!envelope.archived && <Archive view={view} close={close} />}
+        {!envelope.archived && <Archive view={view} close={close} {...saving} />}
       </div>
     </SheetDialog>
   )
 }
 
 /** No confirm step: archiving loses nothing, and arrange envelopes brings it back. */
-function Archive({ view, close }: { view: EnvelopeView; close: (focusId?: string) => void }) {
-  const budget = useBudget()
+function Archive({ view, close, budget, save, phase, failure }: Save & { view: EnvelopeView; close: (focusId?: string) => void }) {
   // One id for this sheet's life, so a retry after a lost reply never returns the money twice.
   const [returnId] = useState(newMovementId)
-  const [failure, setFailure] = useState<string | null>(null)
   const noteId = useId()
   const plan = budget.archivePlan(view.envelope.id)
   const archive = async () => {
     if (!plan.ok) return
-    setFailure(null)
-    try {
-      await store.archiveEnvelope(view.envelope.id, budget.today, returnId)
-      close(ARRANGE_ID)
-    } catch (error) {
-      setFailure(error instanceof RecordError ? rejectionMessage(error.rejection, budget) : "that didn't save. try again")
-    }
+    if (await save(() => store.archiveEnvelope(view.envelope.id, budget.today, returnId))) close(ARRANGE_ID)
   }
   const note = plan.ok
     ? `hides it from your envelopes. its history still counts.${plan.returns > 0 ? ` its ${budget.format(plan.returns)} goes back to ready to stuff.` : ''}`
     : rejectionMessage(plan.rejection, budget)
   return (
     <>
-      <button type="button" className={styles.secondary} aria-disabled={!plan.ok} aria-describedby={noteId} onClick={() => void archive()}>
-        archive
+      <button type="button" className={controls.secondary} aria-disabled={!plan.ok || phase !== 'idle'} aria-describedby={noteId} onClick={() => void archive()}>
+        {phase === 'saved' ? 'archived ✓' : 'archive'}
       </button>
       <p id={noteId} className={styles.actionNote}>
         {note}
       </p>
       {failure && (
-        <p className={styles.failure} role="alert">
+        <p className={controls.failure} role="alert">
           {failure}
         </p>
       )}

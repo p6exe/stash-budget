@@ -27,6 +27,10 @@ describe('every preset side meets the contrast floor', () => {
     }
   })
 
+  it.each(sides)('$preset $scheme: muted reaches 3:1 on line, for the large words of a button that is not ready', ({ t }) => {
+    expect(contrast(t.muted, t.line)).toBeGreaterThanOrEqual(3)
+  })
+
   it.each(sides)('$preset $scheme: onAccent is the better of white and ink, and reaches 3:1', ({ t }) => {
     const best = Math.max(contrast('#ffffff', t.accent), contrast('#1d1a19', t.accent))
     expect(contrast(t.onAccent, t.accent)).toBe(best)

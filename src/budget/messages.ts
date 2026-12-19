@@ -1,10 +1,18 @@
 // The one map from a store refusal to words a person reads. The switch is exhaustive, so a new
 // refusal fails to compile until it has words.
-import type { Budget } from '../budget/derive.ts'
-import { toCents } from '../budget/money.ts'
-import type { EnvelopeId, Rejection } from '../budget/model.ts'
+import type { Budget } from './derive.ts'
+import { toCents } from './money.ts'
+import type { EnvelopeId, Rejection } from './model.ts'
+import { RecordError } from './store.ts'
 
-export function rejectionMessage(rejection: Rejection, budget: Pick<Budget, 'format' | 'envelope'>): string {
+type Context = Pick<Budget, 'format' | 'envelope'>
+
+/** What to say when a write fails, refused or not. */
+export function failureMessage(error: unknown, budget: Context): string {
+  return error instanceof RecordError ? rejectionMessage(error.rejection, budget) : "that didn't save. try again"
+}
+
+export function rejectionMessage(rejection: Rejection, budget: Context): string {
   const name = (id: EnvelopeId) => budget.envelope(id)?.envelope.name ?? 'that envelope'
   switch (rejection.reason) {
     case 'blank-name':
