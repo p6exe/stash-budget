@@ -41,7 +41,7 @@
 
 /* 16px text: iOS zooms the page into any smaller field. Long amounts widen the box instead. */
 .amount[data-size='row'] {
-  inline-size: max(7.75rem, calc(var(--chars) * 0.65rem + 1.5rem));
+  inline-size: max(6.75rem, calc(var(--chars) * 0.65rem + 1.5rem));
   block-size: 46px;
   padding: 0 11px;
   border: 1.5px solid var(--line);

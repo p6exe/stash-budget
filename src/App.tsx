@@ -11,6 +11,7 @@ import { MoreIcon } from './shell/icons.tsx'
 import { SheetDialog } from './shell/SheetDialog.tsx'
 import { SheetProvider } from './shell/SheetProvider.tsx'
 import { useSheets, type SheetRegistry } from './shell/sheets.ts'
+import { StuffSheet } from './stuffing/StuffSheet.tsx'
 import { TabBar } from './shell/TabBar.tsx'
 import { useTab, type Tab } from './shell/tabs.ts'
 import styles from './App.module.css'
@@ -28,6 +29,7 @@ const placeholder = (title: string, art: string, body: string) =>
 
 const SHEETS: SheetRegistry = {
   add: AddSheet,
+  stuff: StuffSheet,
   settings: placeholder('settings', '⚙️', "for now stash follows your phone's light or dark setting. palettes, currency and backups come later."),
   envelope: EnvelopeSheet,
   'envelope-form': EnvelopeFormSheet,

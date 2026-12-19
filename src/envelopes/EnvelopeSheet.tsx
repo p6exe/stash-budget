@@ -1,9 +1,9 @@
 // Tapping a tile opens this: the envelope's own sheet, with what exists today (balance, status,
-// this month, settings, edit, archive). Later phases add stuff, expense, move and history to it, so a tap
-// never changes meaning.
+// stuff, this month, settings, edit, archive). Phase 4 adds expense, move and history to it, so a
+// tap never changes meaning.
 import { useId, useState, type ReactNode } from 'react'
 import type { EnvelopeView } from '../budget/derive.ts'
-import { newMovementId } from '../budget/model.ts'
+import { newMovementId, type EnvelopeId } from '../budget/model.ts'
 import { toCents } from '../budget/money.ts'
 import { rejectionMessage } from '../budget/messages.ts'
 import { store } from '../budget/store.ts'
@@ -48,6 +48,8 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
         <Bar value={p.bar} />
       </div>
 
+      {!envelope.archived && <StuffAction id={envelope.id} canStuff={budget.ready.amount > 0} />}
+
       <Rows title="this month">
         <Row label="carried in" value={budget.format(view.carriedIn)} />
         <Row label="added" value={budget.format(view.added)} />
@@ -67,6 +69,24 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
         {!envelope.archived && <Archive view={view} close={close} {...saving} />}
       </div>
     </SheetDialog>
+  )
+}
+
+/** With nothing ready it stays and says what to do first. */
+function StuffAction({ id, canStuff }: { id: EnvelopeId; canStuff: boolean }) {
+  const { open } = useSheets()
+  const noteId = useId()
+  return (
+    <div className={styles.stuff}>
+      <button type="button" className={controls.primary} aria-haspopup="dialog" aria-disabled={!canStuff} aria-describedby={canStuff ? undefined : noteId} onClick={() => canStuff && open({ kind: 'stuff', at: id })}>
+        stuff
+      </button>
+      {!canStuff && (
+        <p id={noteId} className={styles.actionNote}>
+          nothing is ready to stuff. add income first.
+        </p>
+      )}
+    </div>
   )
 }
 

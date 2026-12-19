@@ -8,8 +8,10 @@ import type { FormStart } from '../envelopes/form.ts'
 export type Sheet =
   /** Log one movement. Expense and move join `entry` in Phase 4. */
   | { readonly kind: 'add'; readonly entry: 'income' }
+  /** Split ready to stuff across envelopes. `at` starts on that envelope's amount and returns to its sheet. */
+  | { readonly kind: 'stuff'; readonly at?: EnvelopeId }
   | { readonly kind: 'settings' }
-  /** Tapping a tile: the envelope's balance, status, settings, edit and archive. */
+  /** Tapping a tile: the envelope's balance, status, settings, stuff, edit and archive. */
   | { readonly kind: 'envelope'; readonly id: EnvelopeId }
   /** The one envelope form, creating from a starting point or editing. */
   | { readonly kind: 'envelope-form'; readonly start: FormStart }

@@ -55,6 +55,12 @@
   color: var(--danger);
 }
 
+.stuff {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 16px;
+}
+
 .rows {
   margin-block-start: 24px;
 }
