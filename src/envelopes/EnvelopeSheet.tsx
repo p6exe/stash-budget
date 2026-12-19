@@ -4,6 +4,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import type { EnvelopeView } from '../budget/derive.ts'
 import { newMovementId } from '../budget/model.ts'
+import { toCents } from '../budget/money.ts'
 import { RecordError, store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
@@ -29,6 +30,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
 
   const { envelope } = view
   const p = present(view, budget)
+  const movedOut = toCents(view.added - view.putIn)
   return (
     <SheetDialog title={envelope.name} onClose={() => close()}>
       <div className={styles.hero} data-tone={p.tone}>
@@ -46,6 +48,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
       <Rows title="this month">
         <Row label="carried in" value={budget.format(view.carriedIn)} />
         <Row label="added" value={budget.format(view.added)} />
+        {movedOut > 0 && <Row label="moved out" value={budget.format(movedOut)} />}
         <Row label="spent" value={budget.format(view.spent)} />
       </Rows>
 

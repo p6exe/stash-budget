@@ -8,9 +8,15 @@ import { addMonths, dateIn, monthOf, type DayOfMonth, type LocalDate, type Month
 declare const envelopeIdBrand: unique symbol
 declare const movementIdBrand: unique symbol
 declare const timestampBrand: unique symbol
+declare const entryIdBrand: unique symbol
 
 export type EnvelopeId = string & { readonly [envelopeIdBrand]: true }
 export type MovementId = string & { readonly [movementIdBrand]: true }
+/**
+ * One save: an income, or every row one stuffing wrote. Read back from a movement's id
+ * (entryOf), so nothing extra is stored and the schema stays at version 2.
+ */
+export type EntryId = string & { readonly [entryIdBrand]: true }
 /** Epoch milliseconds. Only orders movements recorded on the same day. */
 export type Timestamp = number & { readonly [timestampBrand]: true }
 
@@ -30,6 +36,10 @@ export function newEnvelopeId(): EnvelopeId {
 }
 export function newMovementId(): MovementId {
   return uuid() as MovementId
+}
+/** Make one per stuff sheet opening: stuffDrafts turns it into one movement id per envelope. */
+export function newEntryId(): EntryId {
+  return uuid() as EntryId
 }
 
 // ---- envelopes ------------------------------------------------------------------------
@@ -141,6 +151,19 @@ export function moneyMove(fields: { id: MovementId; from: Pot; to: Pot; amount: 
   return { ...rest, kind: 'move', from, to }
 }
 
+/**
+ * One stuffing as movements for store.record. Ids are `<entry>/<envelope>`, so an envelope is in it
+ * at most once and a double tap or a retry writes the same rows.
+ */
+export function stuffDrafts(entry: EntryId, amounts: ReadonlyMap<EnvelopeId, Amount>, today: LocalDate): Extract<MovementDraft, { kind: 'stuff' }>[] {
+  return Array.from(amounts, ([to, amount]) => ({ kind: 'stuff', id: `${entry}/${to}` as MovementId, to, amount, date: today, note: '' }))
+}
+
+/** The save a movement came from. A movement saved alone is its own entry. */
+export function entryOf(id: MovementId): EntryId {
+  return id.split('/', 1)[0] as EntryId
+}
+
 /** Paying a month's bill has one id per envelope and month, so paying twice is one row. */
 export function payId(envelope: EnvelopeId, month: MonthKey): MovementId {
   return `pay:${envelope}:${month}` as MovementId
@@ -183,6 +206,8 @@ export type Rejection =
   | { readonly reason: 'same-pot' }
   | { readonly reason: 'future-date'; readonly kind: MovementKind }
   | { readonly reason: 'duplicate-id'; readonly id: MovementId }
+  /** Stuffing never takes more than is ready. `ready` is what there was for this save, `asked` what it wanted. */
+  | { readonly reason: 'not-enough-ready'; readonly ready: Cents; readonly asked: Cents }
   | { readonly reason: 'blank-name' }
   | { readonly reason: 'kind-change' }
   | { readonly reason: 'not-a-bill'; readonly id: EnvelopeId }

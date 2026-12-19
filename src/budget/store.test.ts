@@ -9,10 +9,13 @@ import { toAmount, toCents, type Amount } from './money.ts'
 import {
   DEFAULT_SETTINGS,
   READY,
+  newEntryId,
   newEnvelopeId,
   newMovementId,
+  stuffDrafts,
   type EnvelopeDraft,
   type EnvelopeId,
+  type Movement,
   type MovementDraft,
   type Rejection,
   type Timestamp,
@@ -164,6 +167,54 @@ describe('record', () => {
     expect(await rejection(store.record(TODAY, expense(groceries, 100)))).toEqual({ reason: 'archived-envelope', id: groceries.id })
     await store.record(TODAY, { ...old, note: 'fixed typo' })
     expect((await store.load()).movements).toEqual([{ ...old, note: 'fixed typo', recordedAt: 1 }])
+  })
+})
+
+const into = (...pairs: [EnvelopeDraft, number][]) => new Map(pairs.map(([e, n]) => [e.id, $(n)]))
+const readyNow = async () => deriveBudget(await store.load(), TODAY).ready.amount
+
+describe('stuffing', () => {
+  it('writes once however often it is retried, even when it used up ready to stuff', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(10000))
+    const drafts = stuffDrafts(newEntryId(), into([groceries, 6000], [rent, 4000]), TODAY)
+    await Promise.all([store.record(TODAY, ...drafts), store.record(TODAY, ...drafts)])
+    const b = deriveBudget(await store.load(), TODAY)
+    expect(b.ready.amount).toBe(0)
+    expect(b.groups.map((g) => g.total)).toEqual([6000, 4000, 0])
+  })
+
+  it('refuses one cent too much, says how much there was, and writes nothing', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(10000))
+    expect(await rejection(store.record(TODAY, ...stuffDrafts(newEntryId(), into([groceries, 6000], [rent, 4001]), TODAY)))).toEqual({ reason: 'not-enough-ready', ready: 10000, asked: 10001 })
+    expect((await store.load()).movements).toHaveLength(1)
+  })
+
+  it('lets one of two tabs stuff the same money', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(10000))
+    const otherDb = new StashDb(stash.name)
+    const tries = await Promise.allSettled([
+      store.record(TODAY, ...stuffDrafts(newEntryId(), into([groceries, 7000]), TODAY)),
+      createStore(otherDb).record(TODAY, ...stuffDrafts(newEntryId(), into([rent, 3500], [fund, 3500]), TODAY)),
+    ])
+    otherDb.close()
+    expect(tries.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const lost = tries.find((r) => r.status === 'rejected') as PromiseRejectedResult
+    expect(lost.reason.rejection).toEqual({ reason: 'not-enough-ready', ready: 3000, asked: 7000 })
+    expect(await readyNow()).toBe(3000)
+  })
+
+  it('counts only income that has arrived, and lets a stuffing be lowered while ready is below zero', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(50000, '2026-12-24' as LocalDate))
+    const tooMuch = stuff(groceries, 9000)
+    expect(await rejection(store.record(TODAY, tooMuch))).toEqual({ reason: 'not-enough-ready', ready: 0, asked: 9000 })
+    const envelope = { ...groceries, order: 0, archived: false, createdOn: TODAY }
+    await store.restoreBackup(backupOf({ envelopes: [envelope], movements: [{ ...tooMuch, recordedAt: 1 as Timestamp } as Movement] }))
+    await store.record(TODAY, { ...tooMuch, amount: $(4000) })
+    expect(await readyNow()).toBe(-4000)
   })
 })
 

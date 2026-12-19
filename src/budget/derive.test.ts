@@ -355,13 +355,13 @@ describe('savings pace', () => {
   it('spreads what is left over the months before the goal month, rounded up', () => {
     const view = pace(book().at('2026-12-11'))
     expect(view.perMonth).toBe(83334)
-    expect(view.stillNeededThisMonth).toBe(83334)
+    expect(view.needed).toBe(83334)
   })
 
   it('keeps the pace through the month while stuffing lowers what is still needed', () => {
     const ledger = book().income('2026-12-01', 200000).stuff('2026-12-05', fund, 83334)
     expect(pace(ledger.at('2026-12-11')).perMonth).toBe(83334)
-    expect(pace(ledger.at('2026-12-11')).stillNeededThisMonth).toBe(0)
+    expect(pace(ledger.at('2026-12-11')).needed).toBe(0)
     expect(pace(ledger.at('2027-01-03')).perMonth).toBe(83334)
   })
 
@@ -376,6 +376,41 @@ describe('savings pace', () => {
     expect(view.perMonth).toBe(0)
     expect(view.reached).toBe(true)
     expect(view.goalProgress).toBe(1)
+  })
+})
+
+describe('what an envelope still needs', () => {
+  const needed = (b: Budget, e: Envelope) => b.envelope(e.id)!.needed
+  const room = (b: Budget, e: Envelope) => b.envelope(e.id)!.room
+
+  it('is the rest of the target, of the bill, or of the month\'s savings, and null without a target', () => {
+    const b = book().income('2026-12-01', 200000).stuff('2026-12-02', groceries, 10000).stuff('2026-12-02', rent, 142).stuff('2026-12-02', fund, 3334).at('2026-12-11')
+    expect([groceries, fun, rent, phone, fund].map((e) => needed(b, e))).toEqual([20000, null, 70000, 1250, 80000])
+    expect([groceries, fun, rent, phone, fund].map((e) => room(b, e))).toEqual([null, null, 70000, 1250, 496666])
+  })
+
+  it('spending does not bring a met target back, but an overspent bill envelope is made whole', () => {
+    const b = book().income('2026-12-01', 200000).stuff('2026-12-01', groceries, 30000).expense('2026-12-02', groceries, 12000).expense('2026-12-02', phone, 500).at('2026-12-11')
+    expect(needed(b, groceries)).toBe(0)
+    expect(needed(b, phone)).toBe(1250)
+  })
+
+  it('counts money that went back to ready as gone: an archived envelope brought back needs its whole target', () => {
+    const ledger = book().income('2026-12-01', 200000)
+    for (const e of [groceries, fund]) ledger.stuff('2026-12-01', e, 30000).move('2026-12-02', e, READY, 30000)
+    const empty = ledger.at('2026-12-11')
+    expect(needed(empty, groceries)).toBe(30000)
+    expect(needed(empty, fund)).toBe(83334)
+    const refilled = ledger.stuff('2026-12-03', groceries, 30000).at('2026-12-11').envelope(groceries.id)!
+    expect(refilled.needed).toBe(0)
+    expect(refilled.left).toBe(1)
+  })
+
+  it('a paid bill needs nothing, and carried money counts toward next month\'s', () => {
+    const ledger = book().income('2026-12-01', 200000).stuff('2026-12-01', phone, 2500).expense('2026-12-18', phone, 1250)
+    expect(needed(ledger.at('2026-12-19'), phone)).toBe(0)
+    expect(needed(ledger.at('2027-01-02'), phone)).toBe(0)
+    expect(needed(ledger.at('2027-01-02'), groceries)).toBe(30000)
   })
 })
 

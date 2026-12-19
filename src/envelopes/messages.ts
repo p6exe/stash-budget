@@ -19,6 +19,10 @@ export function rejectionMessage(rejection: Rejection, budget: Pick<Budget, 'for
       return `${name(rejection.id)} is overspent by ${budget.format(toCents(-rejection.balance))}. cover it before archiving`
     case 'archive-scheduled':
       return `${name(rejection.id)} has ${rejection.count === 1 ? 'a scheduled payment' : `${rejection.count} scheduled payments`}. move or delete ${rejection.count === 1 ? 'it' : 'them'} before archiving`
+    case 'not-enough-ready':
+      return rejection.ready > 0
+        ? `only ${budget.format(rejection.ready)} is ready to stuff now. it may have changed in another tab`
+        : 'nothing is ready to stuff now. it may have changed in another tab'
     case 'same-pot':
     case 'future-date':
     case 'duplicate-id':

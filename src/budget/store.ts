@@ -6,7 +6,7 @@ import { liveQuery } from 'dexie'
 import { db, SCHEMA_VERSION, type StashDb } from './db.ts'
 import { deriveBudget, type Snapshot } from './derive.ts'
 import { monthOf, type LocalDate } from './dates.ts'
-import { positivePart, toAmount, toCents } from './money.ts'
+import { positivePart, sum, toAmount, toCents } from './money.ts'
 import {
   DEFAULT_SETTINGS,
   READY,
@@ -89,10 +89,16 @@ export function createStore(stash: StashDb) {
       return () => subscription.unsubscribe()
     },
 
-    /** Add or edit movements, all or nothing. An edit keeps its recordedAt, so it keeps its place in the day. */
+    /**
+     * Add or edit movements, all or nothing. An edit keeps its recordedAt, so it keeps its place in
+     * the day. A batch with a stuff in it is refused if it leaves ready to stuff below zero and
+     * lower than it was, judged on the rows this transaction reads, so two tabs can't stuff the
+     * same dollar. Writing the same rows again changes nothing, so a retry always goes through.
+     */
     record: (today: LocalDate, ...drafts: readonly MovementDraft[]) =>
       write(async () => {
-        const envelopes = new Map((await stash.envelopes.toArray()).map((e) => [e.id, e]))
+        const before = await read()
+        const envelopes = new Map(before.envelopes.map((e) => [e.id, e]))
         const existing = await stash.movements.bulkGet(drafts.map((draft) => draft.id))
         const now = Date.now() as Timestamp
         const seen = new Set<MovementId>()
@@ -103,6 +109,12 @@ export function createStore(stash: StashDb) {
           if (rejection) throw new RecordError(rejection)
           return { ...draft, recordedAt: existing[i]?.recordedAt ?? now } as Movement
         })
+        const asked = sum(rows.filter((row) => row.kind === 'stuff').map((row) => row.amount))
+        if (asked > 0) {
+          const readyIn = (snapshot: Snapshot) => deriveBudget(snapshot, today).ready.amount
+          const left = readyIn({ ...before, movements: [...before.movements.filter((m) => !seen.has(m.id)), ...rows] })
+          if (left < 0 && left < readyIn(before)) throw new RecordError({ reason: 'not-enough-ready', ready: positivePart(toCents(left + asked)), asked })
+        }
         await stash.movements.bulkPut(rows)
       }),
 

@@ -57,7 +57,10 @@ export type Budget = {
 export type ArchivePlan = { readonly ok: true; readonly returns: Cents } | { readonly ok: false; readonly rejection: Rejection }
 
 export type ReadyToStuff = {
-  /** Can be negative: stuffing more than came in shows red rather than being refused. */
+  /**
+   * store.record refuses a stuffing that would take it below zero. It can still be negative when
+   * the past changes under it: the phone's date moves, or a backup is restored.
+   */
   readonly amount: Cents
   readonly depositsThisMonth: number
   readonly incomeThisMonth: Cents
@@ -86,6 +89,11 @@ export type EnvelopeMonth = {
   readonly added: Cents
   readonly stuffed: Cents
   readonly spent: Cents
+  /**
+   * What was put in and left in: added minus moved out. `added` alone still counts money that went
+   * back to ready when an envelope was archived, so pace, needs and "like last month" read this.
+   */
+  readonly putIn: Cents
   /** End of the month, or today's balance for the current month. */
   readonly balance: Cents
 }
@@ -94,11 +102,18 @@ export type EnvelopeStatus = 'empty' | 'low' | 'ok' | 'overspent'
 export const LOW_FRACTION = 0.2
 
 type ViewCommon = EnvelopeMonth & {
-  /** max(0, carriedIn) + added: the bar's 100%. */
+  /** max(0, carriedIn) + putIn: the bar's 100%. */
   readonly available: Cents
   /** balance / available, 0..1. */
   readonly left: number
   readonly status: EnvelopeStatus
+  /**
+   * What would meet this month's target today, never below 0: the rest of a variable target or a
+   * savings pace, or what a bill still lacks. null when no target is set.
+   */
+  readonly needed: Cents | null
+  /** The most that is useful in it: `needed` for a bill, the rest of the goal for savings. null is no limit. */
+  readonly room: Cents | null
 }
 
 export type VariableView = ViewCommon & { readonly kind: 'variable'; readonly envelope: VariableEnvelope }
@@ -127,8 +142,6 @@ export type SavingsView = ViewCommon & {
   readonly reached: boolean
   /** ceil((goal − carriedIn) / months from this month up to, not including, the goal month), at least one month. */
   readonly perMonth: Cents
-  /** perMonth minus what was added this month, never below 0. */
-  readonly stillNeededThisMonth: Cents
 }
 export type EnvelopeView = VariableView | FixedView | SavingsView
 
@@ -234,6 +247,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
           added: toCents(flows.added),
           stuffed: toCents(flows.stuffed),
           spent: toCents(flows.spent),
+          putIn: toCents(flows.added - flows.taken + flows.spent),
           balance: toCents(carriedIn + flows.added - flows.taken),
         })
       }
@@ -248,7 +262,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
 
   const envelopeMonth = (id: EnvelopeId, month: MonthKey): EnvelopeMonth | undefined => {
     if (!byId.has(id)) return undefined
-    const empty = { carriedIn: ZERO, returned: ZERO, added: ZERO, stuffed: ZERO, spent: ZERO, balance: ZERO }
+    const empty = { carriedIn: ZERO, returned: ZERO, added: ZERO, stuffed: ZERO, spent: ZERO, putIn: ZERO, balance: ZERO }
     return walkTo(month)?.envelopes.get(id) ?? empty
   }
 
@@ -355,21 +369,22 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
 }
 
 function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): EnvelopeView {
-  const available = toCents(positivePart(m.carriedIn) + m.added)
+  const available = toCents(positivePart(m.carriedIn) + m.putIn)
   const left = fraction(m.balance, available)
   const status: EnvelopeStatus = m.balance < 0 ? 'overspent' : m.balance === 0 ? 'empty' : left < LOW_FRACTION ? 'low' : 'ok'
   const common = { ...m, available, left, status }
   switch (envelope.kind) {
     case 'variable':
-      return { ...common, kind: 'variable', envelope }
+      return { ...common, kind: 'variable', envelope, needed: envelope.monthlyTarget && positivePart(toCents(envelope.monthlyTarget - m.putIn)), room: null }
     case 'fixed': {
       const thisMonth = monthOf(today)
       const first = firstBillMonth(envelope)
       const billMonth = thisMonth >= first ? thisMonth : first
       const due = dateIn(billMonth, envelope.dueDay)
       const owed = billMonth === thisMonth ? positivePart(toCents(envelope.bill - m.spent)) : envelope.bill
+      const needed = positivePart(toCents(owed - m.balance))
       const billStatus: BillStatus = owed === 0 ? 'paid' : due < today ? 'overdue' : m.balance >= owed ? 'funded' : 'upcoming'
-      return { ...common, kind: 'fixed', envelope, due, owed, billStatus }
+      return { ...common, kind: 'fixed', envelope, due, owed, billStatus, needed, room: needed }
     }
     case 'savings': {
       const monthsLeft = Math.max(1, monthsBetween(monthOf(today), monthOf(envelope.goalDate)))
@@ -381,7 +396,8 @@ function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): Envelop
         goalProgress: fraction(m.balance, envelope.goal),
         reached: m.balance >= envelope.goal,
         perMonth,
-        stillNeededThisMonth: positivePart(toCents(perMonth - m.added)),
+        needed: positivePart(toCents(perMonth - m.putIn)),
+        room: positivePart(toCents(envelope.goal - m.balance)),
       }
     }
   }

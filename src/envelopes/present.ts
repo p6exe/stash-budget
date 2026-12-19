@@ -4,7 +4,7 @@
 // to VoiceOver than it looks.
 import type { Budget, EnvelopeView, FixedView, SavingsView, VariableView } from '../budget/derive.ts'
 import type { LocalDate } from '../budget/dates.ts'
-import { fraction, positivePart, toCents } from '../budget/money.ts'
+import { fraction, toCents, ZERO } from '../budget/money.ts'
 
 /** Drives color through data-tone. Every tone also has words. */
 export type Tone = 'empty' | 'ok' | 'low' | 'overspent' | 'overdue' | 'funded' | 'paid' | 'reached'
@@ -69,7 +69,7 @@ function variable(view: VariableView, budget: Context): Parts {
 
 function fixed(view: FixedView, budget: Context, locale?: string): Parts {
   const due = shortDate(view.due, locale)
-  const needs = positivePart(toCents(view.owed - positivePart(view.balance)))
+  const needs = view.needed ?? ZERO
   const progress = fraction(view.balance, view.owed)
   if (view.balance < 0) return { tone: 'overspent', corner: 'overspent', bar: 0, status: `overspent by ${overspentBy(view, budget)}` }
   switch (view.billStatus) {
