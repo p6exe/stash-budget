@@ -6,7 +6,8 @@ import type { EnvelopeId } from '../budget/model.ts'
 import type { FormStart } from '../envelopes/form.ts'
 
 export type Sheet =
-  | { readonly kind: 'add' }
+  /** Log one movement. Expense and move join `entry` in Phase 4. */
+  | { readonly kind: 'add'; readonly entry: 'income' }
   | { readonly kind: 'settings' }
   /** Tapping a tile: the envelope's balance, status, settings, edit and archive. */
   | { readonly kind: 'envelope'; readonly id: EnvelopeId }

@@ -244,10 +244,28 @@ async function run(args) {
     log(`ok: ${msg}`)
   }
 
+  // The app shows a write once its database says so, so anything after a write is waited for, not
+  // read once. A read that throws counts as "not yet", and its error is named if time runs out.
+  const until = async (read, msg, timeout = 5000) => {
+    const deadline = Date.now() + timeout
+    for (;;) {
+      let last
+      try {
+        last = await read()
+        if (last) break
+      } catch (e) {
+        last = e.message
+      }
+      if (Date.now() > deadline) throw new Error(`Still not true after ${timeout}ms: ${msg} (last read: ${last})`)
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    log(`ok: ${msg}`)
+  }
+
   console.log(`Running ${name} on ${browserName} as "${deviceName}" (${colorScheme}) against ${instance.url}`)
   const result = { journey: journeyPath, browser: browserName, device: deviceName, colorScheme, url: instance.url, mode: instance.mode, commit: instance.commit, dirty: instance.dirty, passed: false, error: null, pageErrors }
   try {
-    await journey.default({ page, context, browser, url: instance.url, shot, aria, log, check })
+    await journey.default({ page, context, browser, url: instance.url, shot, aria, log, check, until })
     if (pageErrors.length) throw new Error(`Uncaught page errors: ${pageErrors.join(' | ')}`)
     result.passed = true
   } catch (e) {

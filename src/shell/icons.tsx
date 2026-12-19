@@ -64,6 +64,20 @@ export const ArrowDownIcon = () => (
   </Icon>
 )
 
+export const BackspaceIcon = () => (
+  <Icon size={24}>
+    <path d="M9 5.5h9.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9L3 12z" />
+    <path d="m11.5 9.5 5 5M16.5 9.5l-5 5" />
+  </Icon>
+)
+
+export const CalendarIcon = () => (
+  <Icon size={18}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+    <path d="M3.5 10h17M8 2.8v4M16 2.8v4" />
+  </Icon>
+)
+
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6 6 18" />

@@ -1,5 +1,5 @@
 // Feature: sheets (see ../features/sheets.md)
-// + opens the add sheet and the settings button opens the settings sheet. Each closes by its
+// + opens the add income sheet and the settings button opens the settings sheet. Each closes by its
 // close button or Escape, focus returns to the opener, and only one sheet is ever open.
 export default async function ({ page, url, shot, aria, check, log }) {
   await page.goto(url)
@@ -14,10 +14,9 @@ export default async function ({ page, url, shot, aria, check, log }) {
   // (A tap on iOS does not focus a button, so there is nothing to restore after a tap.)
   await add.focus()
   await page.keyboard.press('Enter')
-  const addSheet = page.getByRole('dialog', { name: 'add' })
+  const addSheet = page.getByRole('dialog', { name: 'add income' })
   await addSheet.waitFor()
-  check(await addSheet.getByText('logging an expense', { exact: false }).isVisible(), 'add sheet shows its placeholder')
-  check(await addSheet.evaluate((d) => d.contains(document.activeElement)), 'focus moved into the add sheet')
+  check(await addSheet.getByLabel('amount', { exact: true }).evaluate((el) => el === document.activeElement), 'focus moved to the amount')
   const box = await addSheet.boundingBox()
   const viewport = page.viewportSize()
   check(box.x === 0 && box.y === 0 && box.width === viewport.width && box.height === viewport.height, 'add sheet covers the whole screen')

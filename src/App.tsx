@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { BudgetGate } from './budget/BudgetGate.tsx'
+import { AddSheet } from './entry/AddSheet.tsx'
 import { EnvelopeFormSheet } from './envelopes/EnvelopeFormSheet.tsx'
 import { ArrangeSheet } from './envelopes/ArrangeSheet.tsx'
 import { EnvelopeSheet } from './envelopes/EnvelopeSheet.tsx'
@@ -26,7 +27,7 @@ const placeholder = (title: string, art: string, body: string) =>
   }
 
 const SHEETS: SheetRegistry = {
-  add: placeholder('add', '➕', 'logging an expense, moving money and adding income are coming soon.'),
+  add: AddSheet,
   settings: placeholder('settings', '⚙️', "for now stash follows your phone's light or dark setting. palettes, currency and backups come later."),
   envelope: EnvelopeSheet,
   'envelope-form': EnvelopeFormSheet,
@@ -60,7 +61,7 @@ function Shell() {
       <main className={styles.main} aria-label={tab}>
         <Screen />
       </main>
-      <TabBar active={tab} onAdd={() => open({ kind: 'add' })} />
+      <TabBar active={tab} onAdd={() => open({ kind: 'add', entry: 'income' })} />
     </>
   )
 }

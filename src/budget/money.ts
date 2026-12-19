@@ -63,6 +63,12 @@ export function pressDigit(c: Cents, d: Digit): Cents {
   return next > KEYPAD_MAX ? c : toCents(next)
 }
 
+/** Both zeros or neither: $5.00 → $500.00, unchanged when that would pass KEYPAD_MAX. */
+export function pressDoubleZero(c: Cents): Cents {
+  const next = c * 100
+  return next > KEYPAD_MAX ? c : toCents(next)
+}
+
 /** floor(c / 10): $12.34 → $1.23. */
 export function pressBackspace(c: Cents): Cents {
   return toCents(Math.floor(c / 10))

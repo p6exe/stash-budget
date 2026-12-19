@@ -46,7 +46,7 @@ Defaults: `webkit`, device `iPhone 15` (390×664 viewport, touch, mobile user ag
 Journey shape:
 
 ```js
-export default async function ({ page, context, browser, url, shot, aria, log, check }) {
+export default async function ({ page, context, browser, url, shot, aria, log, check, until }) {
   await page.goto(url)                                            // url = the app root, with the /stash-budget/ base
   await page.getByRole('button', { name: 'stuff' }).click()        // act through roles and accessible names
   check(await page.getByText('ready to stuff').isVisible(), 'budget card is showing')
@@ -56,6 +56,7 @@ export default async function ({ page, context, browser, url, shot, aria, log, c
 ```
 
 - `check(condition, message)` fails the journey with `message`. Each pass is logged as `ok: …`.
+- `until(read, message, timeout = 5000)` polls `read` until it is truthy, then logs `message`; it fails with the last value read. Use it, not `check`, for anything a write changes (add, stuff, undo, archive, another tab): the screen follows the database a moment later, and reading once is how checks turn flaky. `check` is for what is already on screen.
 - Any uncaught page error fails the run even if every check passed.
 - Prefer `getByRole` / `getByLabel` / `getByText` with the exact visible words. Never use coordinates or CSS position. If a control has no accessible name, give it one in the app (that is an accessibility bug too) rather than selecting around it.
 - To prove a value was saved, reload the page (or open it in a second page of the same `context`) and read it back from the screen. A toast or a status message alone is not proof.

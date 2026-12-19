@@ -1,0 +1,170 @@
+/* ---- the amount -------------------------------------------------------------------- */
+
+/* Digits always go in at the end, so a caret in the middle would mislead: the border shows focus. */
+.amount {
+  --chars: 5; /* set inline: how long the amount is */
+  box-sizing: border-box;
+  margin: 0;
+  color: var(--text);
+  caret-color: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  -webkit-touch-callout: none;
+}
+
+.amount:focus {
+  outline: none;
+}
+
+.hero {
+  container-type: inline-size;
+  align-self: center;
+}
+
+/* A fixed height, so the line under it stays put when a long amount shrinks. */
+.amount[data-size='hero'] {
+  inline-size: 100%;
+  block-size: 5rem;
+  padding: 8px 0 10px;
+  border: 0;
+  border-block-end: 3px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-display);
+  /* As big as fits: ten keypad digits make "$99,999,999.99". */
+  font-size: min(3.25rem, calc(155cqi / var(--chars)));
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+/* 16px text: iOS zooms the page into any smaller field. Long amounts widen the box instead. */
+.amount[data-size='row'] {
+  inline-size: max(7.75rem, calc(var(--chars) * 0.65rem + 1.5rem));
+  block-size: 46px;
+  padding: 0 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: end;
+}
+
+.amount[data-size]:focus {
+  border-color: var(--accent);
+}
+
+/* The next digit replaces it. */
+.amount[data-size='row'][data-selected='true'] {
+  background: var(--accent-soft);
+}
+
+/* ---- the keypad -------------------------------------------------------------------- */
+
+.pad {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  min-block-size: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px var(--shadow);
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 900;
+  line-height: 1;
+  -webkit-touch-callout: none;
+}
+
+.key:active {
+  background: var(--accent-soft);
+}
+
+/* ---- the add sheet ----------------------------------------------------------------- */
+
+.form {
+  min-block-size: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 12px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.date {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 50px;
+  padding: 0 14px 0 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.date svg {
+  color: var(--muted);
+}
+
+.date:focus-within {
+  border-color: var(--accent);
+}
+
+.date[data-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.date input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+/* Chromium opens its picker only from this icon, so stretch it over the whole field. */
+.date input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Keeps its line when empty, so picking a date moves nothing. */
+.dateNote {
+  min-block-size: 1.35em;
+  margin: 0 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.dateNote[data-invalid='true'] {
+  color: var(--danger);
+  font-weight: 600;
+}
