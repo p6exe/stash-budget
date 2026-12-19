@@ -32,18 +32,17 @@ export function SheetDialog({ title, switcher, onBack, view, children, lead, doc
   const titleId = useId()
   const { back, close } = useSheets()
   const frame = use(FrameContext)
-  const memory = frame?.memory
-  const named = frame?.focusId
   const goBack = onBack ?? (frame?.nested ? () => back() : null)
 
   useLayoutEffect(() => {
     const dialog = ref.current!
     // On a phone on its side the whole sheet scrolls instead of the body.
     const scrollers = [dialog, body.current!]
+    const { scroll = 0, focusId } = frame?.recall() ?? {}
     dialog.showModal()
-    for (const el of scrollers) el.scrollTop = memory?.scroll ?? 0
+    for (const el of scrollers) el.scrollTop = scroll
     const inside = (id?: string) => (id ? dialog.querySelector<HTMLElement>(`#${CSS.escape(id)}`) : null)
-    const remembered = inside(named) ?? inside(memory?.focusId)
+    const remembered = inside(frame?.focusId) ?? inside(focusId)
     if (remembered) {
       remembered.focus({ preventScroll: true })
       remembered.scrollIntoView({ block: 'nearest' })
@@ -52,13 +51,10 @@ export function SheetDialog({ title, switcher, onBack, view, children, lead, doc
       ;(initialFocus?.current ?? dialog).focus()
     }
     return () => {
-      if (memory) {
-        memory.scroll = Math.max(...scrollers.map((el) => el.scrollTop))
-        memory.focusId = document.activeElement?.id || undefined
-      }
+      frame?.remember({ scroll: Math.max(...scrollers.map((el) => el.scrollTop)), focusId: document.activeElement?.id || undefined })
       dialog.close()
     }
-  }, [initialFocus, memory, named])
+  }, [initialFocus, frame])
 
   const shown = useRef(view)
   useLayoutEffect(() => {

@@ -1,6 +1,17 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { FrameContext, SheetContext, type Frame, type Sheet, type SheetKind, type SheetProps, type SheetRegistry, type Sheets } from './sheets.ts'
 
+function newFrame(nested: boolean): Frame {
+  let memory: ReturnType<Frame['recall']> = {}
+  return {
+    nested,
+    recall: () => memory,
+    remember: (what) => {
+      memory = { ...memory, ...what }
+    },
+  }
+}
+
 function TopSheet({ registry, sheet, back, close }: { registry: SheetRegistry } & SheetProps<SheetKind>) {
   const Current = registry[sheet.kind] as ComponentType<SheetProps<SheetKind>>
   return <Current sheet={sheet} back={back} close={close} />
@@ -20,7 +31,7 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
     () => ({
       open: (sheet) => {
         if (depth.current === 0) opener.current = document.activeElement
-        const added = { sheet, n: ++count.current, frame: { nested: depth.current > 0, memory: {} } }
+        const added = { sheet, n: ++count.current, frame: newFrame(depth.current > 0) }
         depth.current++
         setStack((current) => [...current, added])
       },

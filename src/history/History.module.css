@@ -18,3 +18,137 @@
 .undo + p {
   margin-block-start: 8px;
 }
+
+/* ---- the list ----------------------------------------------------------------------- */
+
+.title {
+  margin: 0 0 4px;
+  padding-inline: 4px;
+  color: var(--accent);
+  font-family: var(--font-display);
+  /* 19px at 900 counts as large text, where the accent only has to reach 3:1. */
+  font-size: 1.1875rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.day {
+  margin-block-start: 16px;
+}
+
+.title + .day {
+  margin-block-start: 10px;
+}
+
+.dayTitle {
+  margin: 0 0 8px;
+  padding-inline: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.rows li + li {
+  border-block-start: 1px solid var(--line);
+}
+
+.row {
+  box-sizing: border-box;
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 56px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+
+.row:active {
+  background: var(--accent-soft);
+}
+
+.row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 18px;
+}
+
+.emoji {
+  font-size: 1.375rem;
+  line-height: 1;
+}
+
+.what {
+  display: grid;
+  gap: 1px;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.detail {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  inline-size: 100%;
+  margin-block-start: 16px;
+}
+
+/* ---- overview ----------------------------------------------------------------------- */
+
+/* Room for the last row to scroll clear of the line. */
+.page[data-undo='true'] {
+  padding-block-end: 84px;
+}
+
+:root:has(.page[data-undo='true']) {
+  scroll-padding-block-end: calc(var(--content-bottom) + 84px);
+}
+
+/* Over the tab bar, so a delete can be taken back from wherever the list is scrolled to. */
+.floating {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--safe-bottom) + var(--tabbar-gap) + var(--tabbar-height) + 8px);
+  box-sizing: border-box;
+  inline-size: min(100% - 2 * var(--page-pad) - var(--safe-left) - var(--safe-right), 400px);
+  padding: 8px 8px 8px 18px;
+  border-radius: 30px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px var(--shadow);
+}
+
+.page:focus {
+  outline: none;
+}

@@ -61,9 +61,9 @@
   background: var(--accent-soft);
 }
 
+/* Behind the digits only, the way selected text looks. */
 .amount[data-size='hero'][data-selected='true'] {
-  border-start-start-radius: 14px;
-  border-start-end-radius: 14px;
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)) center / calc(var(--chars) * 0.58em + 0.4em) 1.25em no-repeat;
 }
 
 /* ---- the keypad -------------------------------------------------------------------- */

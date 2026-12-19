@@ -40,12 +40,21 @@ export type Sheets = Pick<SheetProps<SheetKind>, 'back' | 'close'> & { readonly 
 
 export const SheetContext = createContext<Sheets | null>(null)
 
+type Memory = {
+  readonly scroll?: number
+  /** What had focus, so a button that opens a sheet from a sheet needs an id. */
+  readonly focusId?: string
+  /** How far a list in it was opened with "show earlier". */
+  readonly shown?: number
+}
+
 /** The sheet this is rendered in. null on the page. */
 export type Frame = {
   /** Opened from another sheet, so there is one to go back to. */
   readonly nested: boolean
-  /** What a sheet needs to look as it did once the sheet over it goes away. `focusId` had focus, so a button that opens a sheet from a sheet needs an id. */
-  readonly memory: { scroll?: number; focusId?: string; shown?: number }
+  /** What it needs to look as it did once the sheet over it goes away. Read when a sheet opens, never to render from. */
+  readonly recall: () => Memory
+  readonly remember: (what: Memory) => void
   /** Named by the sheet that went back here. Comes before what had focus. */
   readonly focusId?: string
 }
