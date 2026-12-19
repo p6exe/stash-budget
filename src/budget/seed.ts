@@ -47,7 +47,7 @@ export function seedBackup(today: LocalDate): Backup {
   add('paycheck', { kind: 'income', date: firstDayOf(monthOf(today)), amount: $(120000), note: 'paycheck' })
   add('side-gig', { kind: 'income', date: today, amount: $(80000), note: 'side gig' })
   for (const [slug, , , stuffed] of [...VARIABLE, ...FIXED]) {
-    if (stuffed > 0) add(`stuff-${slug}`, { kind: 'stuff', date: today, to: envId(slug), amount: $(stuffed) })
+    if (stuffed > 0) add(`stuffing/${envId(slug)}`, { kind: 'stuff', date: today, to: envId(slug), amount: $(stuffed) })
   }
 
   return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: 0 as Timestamp, settings: DEFAULT_SETTINGS, envelopes, movements }

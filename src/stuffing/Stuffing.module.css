@@ -162,22 +162,7 @@
 }
 
 .latest {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   padding-block-start: 12px;
-  font-size: 0.875rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.latest + .failure {
-  margin-block-start: 8px;
-}
-
-.failure {
-  margin-block-start: 12px;
 }
 
 /* ---- the stuff sheet --------------------------------------------------------------- */
@@ -222,32 +207,13 @@
   text-underline-offset: 3px;
 }
 
-.chip,
-.done {
-  flex: none;
-  min-block-size: 44px;
-  padding: 0 14px;
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font-size: 0.875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.chip:active,
-.done:active {
-  background: var(--accent-soft);
-}
-
 .fills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.fills .chip {
+.fills > * {
   flex: 1 1 auto;
   padding: 0 6px;
 }
@@ -340,7 +306,7 @@
   font-size: 0.8125rem;
 }
 
-.shortcuts .done {
+.shortcuts > .done {
   margin-inline-start: auto;
   padding: 0 16px;
   border-color: transparent;

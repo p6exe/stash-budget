@@ -6,16 +6,15 @@ import { liveQuery } from 'dexie'
 import { db, SCHEMA_VERSION, type StashDb } from './db.ts'
 import { deriveBudget, type Snapshot } from './derive.ts'
 import { monthOf, type LocalDate } from './dates.ts'
-import { positivePart, sum, toAmount, toCents } from './money.ts'
+import { tryChange } from './change.ts'
+import { positivePart, toAmount, toCents } from './money.ts'
 import {
   DEFAULT_SETTINGS,
   READY,
   checkEnvelope,
-  checkMovement,
-  entryOf,
   payId,
   withRollover,
-  type EntryId,
+  type Change,
   type Envelope,
   type EnvelopeDraft,
   type EnvelopeId,
@@ -23,6 +22,7 @@ import {
   type Movement,
   type MovementDraft,
   type MovementId,
+  type Receipt,
   type Rejection,
   type Settings,
   type Timestamp,
@@ -78,6 +78,16 @@ export function createStore(stash: StashDb) {
     return result
   }
 
+  /** Inside a write transaction. */
+  const apply = async (change: Change, today: LocalDate): Promise<Receipt> => {
+    const { rejection, rows, held } = tryChange(deriveBudget(await read(), today), change, Date.now() as Timestamp)
+    if (rejection) throw new RecordError(rejection)
+    const kept = new Set(rows.map((m) => m.id))
+    await stash.movements.bulkDelete(change.was.map((m) => m.id).filter((id) => !kept.has(id)))
+    await stash.movements.bulkPut([...rows])
+    return { was: change.was, now: rows, held }
+  }
+
   return {
     /** One consistent snapshot of all three tables. */
     load: () => stash.transaction('r', stash.settings, stash.envelopes, stash.movements, read),
@@ -92,57 +102,11 @@ export function createStore(stash: StashDb) {
     },
 
     /**
-     * Add or edit movements, all or nothing. An edit keeps its recordedAt, so it keeps its place in
-     * the day. A batch with a stuff in it is refused if it leaves ready to stuff below zero and
-     * lower than it was, judged on the rows this transaction reads, so two tabs can't stuff the
-     * same dollar. Writing the same rows again changes nothing, so a retry always goes through.
+     * The one way to add, edit, delete and undo money rows, all or nothing. tryChange judges it on
+     * the rows this transaction reads, so two tabs can't stuff the same dollar, and what a sheet
+     * previewed is what is checked. Saving the same change twice writes once.
      */
-    record: (today: LocalDate, ...drafts: readonly MovementDraft[]) =>
-      write(async () => {
-        const before = await read()
-        const envelopes = new Map(before.envelopes.map((e) => [e.id, e]))
-        const existing = await stash.movements.bulkGet(drafts.map((draft) => draft.id))
-        const now = Date.now() as Timestamp
-        const seen = new Set<MovementId>()
-        const rows = drafts.map((draft, i) => {
-          if (seen.has(draft.id)) throw new RecordError({ reason: 'duplicate-id', id: draft.id })
-          seen.add(draft.id)
-          const rejection = checkMovement(draft, envelopes, existing[i] !== undefined, today)
-          if (rejection) throw new RecordError(rejection)
-          return { ...draft, recordedAt: existing[i]?.recordedAt ?? now } as Movement
-        })
-        const asked = sum(rows.filter((row) => row.kind === 'stuff').map((row) => row.amount))
-        if (asked > 0) {
-          const readyIn = (snapshot: Snapshot) => deriveBudget(snapshot, today).ready.amount
-          const left = readyIn({ ...before, movements: [...before.movements.filter((m) => !seen.has(m.id)), ...rows] })
-          if (left < 0 && left < readyIn(before)) throw new RecordError({ reason: 'not-enough-ready', ready: positivePart(toCents(left + asked)), asked })
-        }
-        await stash.movements.bulkPut(rows)
-      }),
-
-    /**
-     * Take back one save, all or nothing: every row of `entry`. Already gone is fine, so a double
-     * tap undoes it once. Refused unless it is still budget.latest in the rows read here, because
-     * another tab may have saved something since.
-     */
-    undo: (entry: EntryId, today: LocalDate) =>
-      write(async () => {
-        const snapshot = await read()
-        const ids = snapshot.movements.filter((m) => entryOf(m.id) === entry).map((m) => m.id)
-        if (ids.length === 0) return
-        if (deriveBudget(snapshot, today).latest?.id !== entry) throw new RecordError({ reason: 'not-latest' })
-        await stash.movements.bulkDelete(ids)
-      }),
-
-    /** Delete one movement. Resolves to its undo, which puts back the identical row. */
-    remove: (id: MovementId) =>
-      write(async () => {
-        const row = await stash.movements.get(id)
-        await stash.movements.delete(id)
-        return async () => {
-          if (row) await write(() => stash.movements.put(row))
-        }
-      }),
+    change: (change: Change, today: LocalDate): Promise<Receipt> => write(() => apply(change, today)),
 
     /**
      * Create or edit an envelope. A new one goes last in its kind and is made `today`; an edit
@@ -215,9 +179,7 @@ export function createStore(stash: StashDb) {
         const amount = toAmount(positivePart(toCents(view.envelope.bill - paidElsewhere)))
         if (!amount) return
         const draft: MovementDraft = { kind: 'expense', id: paymentId, from: id, amount, date: today, note: '' }
-        const rejection = checkMovement(draft, new Map(snapshot.envelopes.map((e) => [e.id, e])), previous !== undefined, today)
-        if (rejection) throw new RecordError(rejection)
-        await stash.movements.put({ ...draft, recordedAt: previous?.recordedAt ?? (Date.now() as Timestamp) })
+        await apply({ was: previous ? [previous] : [], now: [draft] }, today)
       }),
 
     /** The rollover toggle: takes effect next month, never rewriting a month already lived. */

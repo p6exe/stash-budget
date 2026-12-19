@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useToday } from './dates.ts'
 import { deriveBudget } from './derive.ts'
 import { store, type BudgetLoad } from './store.ts'
+import { CorrectionContext, type Correction } from './undo.ts'
 import { BudgetContext } from './useBudget.ts'
 
 /**
@@ -13,6 +14,8 @@ export function BudgetGate({ children, failed }: { children: ReactNode; failed: 
   const [load, setLoad] = useState<BudgetLoad>({ status: 'opening' })
   useEffect(() => store.watch(setLoad), [])
   const today = useToday()
+  const [correction, hold] = useState<Correction | null>(null)
+  const undo = useMemo(() => ({ correction, hold }), [correction])
   const budget = useMemo(() => (load.status === 'ready' ? deriveBudget(load.snapshot, today) : null), [load, today])
 
   useEffect(() => {
@@ -20,5 +23,11 @@ export function BudgetGate({ children, failed }: { children: ReactNode; failed: 
   }, [load])
 
   if (load.status === 'failed') return failed
-  return budget && <BudgetContext value={budget}>{children}</BudgetContext>
+  return (
+    budget && (
+      <BudgetContext value={budget}>
+        <CorrectionContext value={undo}>{children}</CorrectionContext>
+      </BudgetContext>
+    )
+  )
 }

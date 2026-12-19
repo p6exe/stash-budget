@@ -40,6 +40,24 @@
   color: var(--muted);
 }
 
+/* A small choice beside something else. */
+.chip {
+  flex: none;
+  min-block-size: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chip:active {
+  background: var(--accent-soft);
+}
+
 /* 16px text: iOS zooms the page into any smaller field. */
 .input,
 .money {

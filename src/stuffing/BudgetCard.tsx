@@ -1,46 +1,20 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import type { LatestEntry } from '../budget/derive.ts'
-import { store } from '../budget/store.ts'
-import { useSave } from '../budget/useSave.ts'
+import type { CSSProperties } from 'react'
+import { UndoLine } from '../history/UndoLine.tsx'
+import { useUndo } from '../history/useUndo.ts'
 import controls from '../shell/controls.module.css'
 import { useSheets } from '../shell/sheets.ts'
-import { BUDGET_CARD_ID, latestWords, presentCard, undoneWords, type Since } from './card.ts'
+import { BUDGET_CARD_ID, presentCard, type Since } from './card.ts'
 import styles from './Stuffing.module.css'
-
-/**
- * How long the card holds still after an undo. Undoing shows the save before it, or makes the card
- * taller or shorter, all under the same finger: without this a double tap would take back two
- * saves, or press whatever moved there.
- */
-const UNDONE_BEAT = 700
 
 export function BudgetCard() {
   const { open } = useSheets()
-  const { budget, save, phase, failure } = useSave(UNDONE_BEAT)
-  const [said, setSaid] = useState('')
-  const heading = useRef<HTMLHeadingElement>(null)
-  const card = presentCard(budget)
-  const { latest } = budget
-
-  // Undoing the first save of the day takes its own button away.
-  const pressed = useRef(false)
-  useLayoutEffect(() => {
-    if (phase !== 'idle' || !pressed.current) return
-    pressed.current = false
-    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true })
-  }, [phase])
-
-  const undo = async (entry: LatestEntry) => {
-    pressed.current = true
-    setSaid('')
-    if (await save(() => store.undo(entry.id, budget.today))) setSaid(undoneWords(entry, budget))
-  }
-
+  const undo = useUndo({ fallback: BUDGET_CARD_ID })
+  const card = presentCard(undo.budget)
   const urgent = card.tone === 'start' || card.tone === 'over'
   return (
     <section className={styles.card} data-tone={card.tone} aria-labelledby={BUDGET_CARD_ID}>
       <div className={styles.top}>
-        <h2 id={BUDGET_CARD_ID} ref={heading} tabIndex={-1} className={styles.ready}>
+        <h2 id={BUDGET_CARD_ID} tabIndex={-1} className={styles.ready}>
           <span className={styles.readyTitle}>ready to stuff</span>{' '}
           <span className={styles.readyAmount} style={{ '--chars': card.amount.length } as CSSProperties}>
             {card.amount}
@@ -65,21 +39,13 @@ export function BudgetCard() {
 
       {card.since && <SinceStuffed since={card.since} />}
 
-      {latest && (
+      {undo.shown && (
         <div className={styles.latest}>
-          <span>{latestWords(latest, budget)}</span>
-          <button type="button" className={styles.chip} aria-label={phase === 'saved' ? undefined : `undo: ${latestWords(latest, budget)}`} aria-disabled={phase !== 'idle'} onClick={() => void undo(latest)}>
-            {phase === 'saved' ? 'undone ✓' : 'undo'}
-          </button>
+          <UndoLine undo={undo} />
         </div>
       )}
-      {failure && (
-        <p className={`${controls.failure} ${styles.failure}`} role="alert">
-          {failure}
-        </p>
-      )}
       <p className={controls.srOnly} role="status">
-        {said}
+        {undo.said}
       </p>
     </section>
   )

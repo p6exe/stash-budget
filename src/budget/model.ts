@@ -137,8 +137,29 @@ export function isEnvelopeId(account: Account): account is EnvelopeId {
   return account !== READY && account !== OUTSIDE
 }
 
-/** What callers pass to record(); the store stamps recordedAt and keeps it on an edit. */
+/** A row as a form makes it. The store stamps recordedAt. */
 export type MovementDraft = DistributiveOmit<Movement, 'recordedAt'>
+
+/**
+ * The one way money rows change: `was` are the rows the person was looking at, `now` is what they
+ * become. Adding has no `was`, deleting has no `now`. It is a compare-and-swap: refused if the
+ * ledger no longer holds `was`, nothing to do if it already holds `now`. So a double tap, a retry
+ * and another tab's edit need no rules of their own. `was` holds whole entries, never part of one.
+ */
+export type Change = {
+  readonly was: readonly Movement[]
+  readonly now: readonly (MovementDraft | Movement)[]
+  /** Only on an undo: what the pots it takes from held before the change it takes back. */
+  readonly held?: Held
+}
+export type Held = ReadonlyMap<Pot, Cents>
+/** A change once it is saved, and all that taking it back needs. */
+export type Receipt = { readonly was: readonly Movement[]; readonly now: readonly Movement[]; readonly held: Held }
+
+export const adding = (...now: readonly MovementDraft[]): Change => ({ was: [], now })
+export const deleting = (rows: readonly Movement[]): Change => ({ was: rows, now: [] })
+/** Puts back the identical rows, recordedAt included, so they keep their place in the day. */
+export const undoing = ({ was, now, held }: Receipt): Change => ({ was: now, now: was, held })
 
 /**
  * The add sheet's move segment picks two pots. Ready → envelope is a stuff, envelope → anything
@@ -152,7 +173,7 @@ export function moneyMove(fields: { id: MovementId; from: Pot; to: Pot; amount: 
 }
 
 /**
- * One stuffing as movements for store.record. Ids are `<entry>/<envelope>`, so an envelope is in it
+ * One stuffing as movements. Ids are `<entry>/<envelope>`, so an envelope is in it
  * at most once and a double tap or a retry writes the same rows.
  */
 export function stuffDrafts(entry: EntryId, amounts: ReadonlyMap<EnvelopeId, Amount>, today: LocalDate): Extract<MovementDraft, { kind: 'stuff' }>[] {
@@ -164,9 +185,21 @@ export function entryOf(id: MovementId): EntryId {
   return id.split('/', 1)[0] as EntryId
 }
 
+/**
+ * Written by the stuff sheet, whose rows are `<entry>/<envelope>`. A move out of ready is a `stuff`
+ * row too, but not a stuffing.
+ */
+export function isStuffing(m: Movement): boolean {
+  return m.kind === 'stuff' && (entryOf(m.id) as string) !== m.id
+}
+
 /** Paying a month's bill has one id per envelope and month, so paying twice is one row. */
 export function payId(envelope: EnvelopeId, month: MonthKey): MovementId {
   return `pay:${envelope}:${month}` as MovementId
+}
+
+export function isBillPayment(id: MovementId): boolean {
+  return id.startsWith('pay:')
 }
 
 // ---- settings -------------------------------------------------------------------------
@@ -202,14 +235,15 @@ export function withRollover(rollover: readonly RolloverChange[], on: boolean, t
 
 export type Rejection =
   | { readonly reason: 'unknown-envelope'; readonly id: EnvelopeId }
+  /** An archived envelope holds nothing, so rows that name one stay exactly as they are. */
   | { readonly reason: 'archived-envelope'; readonly id: EnvelopeId }
   | { readonly reason: 'same-pot' }
   | { readonly reason: 'future-date'; readonly kind: MovementKind }
   | { readonly reason: 'duplicate-id'; readonly id: MovementId }
-  /** Stuffing never takes more than is ready. `ready` is what there was for this save, `asked` what it wanted. */
-  | { readonly reason: 'not-enough-ready'; readonly ready: Cents; readonly asked: Cents }
-  /** Undo takes back only the latest save: a newer one may rest on it. */
-  | { readonly reason: 'not-latest' }
+  /** Stuffing and moving never take more than is there. `has` is what there was for this save, `asked` what it wanted. */
+  | { readonly reason: 'not-enough'; readonly from: Pot; readonly has: Cents; readonly asked: Cents }
+  /** The rows a change started from are no longer what is stored. `gone` when none are left. */
+  | { readonly reason: 'changed-elsewhere'; readonly gone: boolean }
   | { readonly reason: 'blank-name' }
   | { readonly reason: 'kind-change' }
   | { readonly reason: 'not-a-bill'; readonly id: EnvelopeId }
@@ -217,15 +251,12 @@ export type Rejection =
   | { readonly reason: 'archive-overspent'; readonly id: EnvelopeId; readonly balance: Cents }
   | { readonly reason: 'archive-scheduled'; readonly id: EnvelopeId; readonly count: number }
 
-/** null when `m` may be written. `isEdit` lets an old movement keep naming an archived envelope. */
-export function checkMovement(m: MovementDraft, envelopes: ReadonlyMap<EnvelopeId, Envelope>, isEdit: boolean, today: LocalDate): Rejection | null {
+/** What one row can break by itself. What a change does to the rest of the budget is tryChange's to judge. */
+export function checkMovement(m: MovementDraft, envelopes: ReadonlyMap<EnvelopeId, Envelope>, today: LocalDate): Rejection | null {
   const { from, to } = flowOf(m as Movement)
   if (from === to) return { reason: 'same-pot' }
   for (const account of [from, to]) {
-    if (!isEnvelopeId(account)) continue
-    const envelope = envelopes.get(account)
-    if (!envelope) return { reason: 'unknown-envelope', id: account }
-    if (envelope.archived && !isEdit) return { reason: 'archived-envelope', id: account }
+    if (isEnvelopeId(account) && !envelopes.has(account)) return { reason: 'unknown-envelope', id: account }
   }
   if (m.date > today && !MOVEMENT_KINDS[m.kind].schedulable) return { reason: 'future-date', kind: m.kind }
   return null

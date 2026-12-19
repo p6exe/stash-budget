@@ -2,7 +2,7 @@
 // refusal fails to compile until it has words.
 import type { Budget } from './derive.ts'
 import { toCents } from './money.ts'
-import type { EnvelopeId, Rejection } from './model.ts'
+import { READY, type EnvelopeId, type Rejection } from './model.ts'
 import { RecordError } from './store.ts'
 
 type Context = Pick<Budget, 'format' | 'envelope'>
@@ -22,19 +22,19 @@ export function rejectionMessage(rejection: Rejection, budget: Context): string 
     case 'unknown-envelope':
       return 'that envelope is gone. it may have changed in another tab'
     case 'archived-envelope':
-      return `${name(rejection.id)} is archived. bring it back from arrange envelopes first`
+      return `${name(rejection.id)} is archived, so its money can't change. bring it back first`
     case 'archive-overspent':
       return `${name(rejection.id)} is overspent by ${budget.format(toCents(-rejection.balance))}. cover it before archiving`
     case 'archive-scheduled':
       return `${name(rejection.id)} has ${rejection.count === 1 ? 'a scheduled payment' : `${rejection.count} scheduled payments`}. move or delete ${rejection.count === 1 ? 'it' : 'them'} before archiving`
-    case 'not-enough-ready':
-      return rejection.ready > 0
-        ? `only ${budget.format(rejection.ready)} is ready to stuff now. it may have changed in another tab`
-        : 'nothing is ready to stuff now. it may have changed in another tab'
-    case 'not-latest':
-      return "something newer was saved, so this one can't be undone any more"
-    case 'same-pot':
+    case 'not-enough':
+      if (rejection.from === READY) return rejection.has > 0 ? `only ${budget.format(rejection.has)} is ready to stuff` : 'nothing is ready to stuff'
+      return rejection.has > 0 ? `${name(rejection.from)} has only ${budget.format(rejection.has)}` : `${name(rejection.from)} has nothing to move`
+    case 'changed-elsewhere':
+      return rejection.gone ? 'this is gone. it was deleted in another tab' : 'this changed in another tab'
     case 'future-date':
+      return "moves and stuffing can't be dated ahead. pick today or earlier"
+    case 'same-pot':
     case 'duplicate-id':
     case 'not-a-bill':
       return "that didn't save. try again"

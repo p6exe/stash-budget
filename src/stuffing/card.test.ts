@@ -3,7 +3,7 @@ import type { LocalDate } from '../budget/dates.ts'
 import { deriveBudget, type Budget } from '../budget/derive.ts'
 import { DEFAULT_SETTINGS, type Envelope, type EnvelopeId, type Movement, type MovementId, type Timestamp } from '../budget/model.ts'
 import { toAmount, toCents, type Amount } from '../budget/money.ts'
-import { latestWords, presentCard, undoneWords } from './card.ts'
+import { presentCard } from './card.ts'
 
 const d = (s: string) => s as LocalDate
 const $ = (n: number): Amount => toAmount(toCents(n))!
@@ -11,17 +11,18 @@ const common = { emoji: '✉️', archived: false, createdOn: d('2026-11-01') }
 const groceries: Envelope = { ...common, id: 'g' as EnvelopeId, name: 'groceries', order: 0, kind: 'variable', monthlyTarget: null }
 const rent: Envelope = { ...common, id: 'r' as EnvelopeId, name: 'rent', order: 0, kind: 'fixed', bill: $(70000), dueDay: 31 }
 
-type Fields<M = Movement> = M extends Movement ? Omit<M, 'id' | 'recordedAt' | 'note'> : never
+type Fields<M = Movement> = M extends Movement ? Omit<M, 'id' | 'recordedAt' | 'note'> & { id?: string } : never
 /** Rows are recorded a minute apart on dec 20, each its own save. */
 const at = (today: string, ...rows: Fields[]): Budget => {
   const start = new Date(2026, 11, 20, 9).getTime()
   return deriveBudget(
-    { settings: DEFAULT_SETTINGS, envelopes: [groceries, rent], movements: rows.map((r, i) => ({ ...r, id: `m${i}` as MovementId, recordedAt: (start + i * 60_000) as Timestamp, note: '' }) as Movement) },
+    { settings: DEFAULT_SETTINGS, envelopes: [groceries, rent], movements: rows.map((r, i) => ({ ...r, id: `m${i}${r.id ?? ''}` as MovementId, recordedAt: (start + i * 60_000) as Timestamp, note: '' }) as Movement) },
     d(today),
   )
 }
 const pay = (cents: number, date = '2026-12-20'): Fields => ({ kind: 'income', date: d(date), amount: $(cents) })
-const put = (e: Envelope, cents: number, date = '2026-12-20'): Fields => ({ kind: 'stuff', date: d(date), to: e.id, amount: $(cents) })
+const put = (e: Envelope, cents: number, date = '2026-12-20'): Fields => ({ kind: 'stuff', id: `/${e.id}`, date: d(date), to: e.id, amount: $(cents) })
+const moveIn = (e: Envelope, cents: number): Fields => ({ kind: 'stuff', date: d('2026-12-20'), to: e.id, amount: $(cents) })
 const spend = (e: Envelope, cents: number, date = '2026-12-20'): Fields => ({ kind: 'expense', date: d(date), from: e.id, amount: $(cents) })
 const card = (b: Budget) => presentCard(b, 'en-US')
 
@@ -35,6 +36,8 @@ describe('what the card says', () => {
     ['partly stuffed', [pay(200000), put(groceries, 50000)], 'ready', '$1,500.00', ['$2,000.00 came in this month, $500.00 stuffed'], true],
     ['left over from last month', [pay(5000, '2026-11-20')], 'ready', '$50.00', [], true],
     ['every dollar stuffed', [pay(50000), put(groceries, 50000)], 'done', '$0.00', ['all stuffed ✓'], false],
+    ['every dollar moved to an envelope without stuffing', [pay(50000), moveIn(groceries, 50000)], 'done', '$0.00', ['all stuffed ✓'], false],
+    ['only spending, before any income', [spend(groceries, 500)], 'start', '$0.00', ['add your first income, then split it across your envelopes.'], false],
     ['more stuffed than came in', [pay(10000), put(groceries, 20000)], 'over', '−$100.00', ["you've stuffed $100.00 more than came in. add income to even it out."], false],
   ] as const)('%s', (_, rows, tone, amount, lines, canStuff) => {
     expect(card(at('2026-12-20', ...rows))).toMatchObject({ tone, amount, lines, canStuff })
@@ -60,17 +63,5 @@ describe('since you last stuffed', () => {
   it('is left out before the first stuffing, and names the year once it is another one', () => {
     expect(card(at('2026-12-20', pay(100000))).since).toBeNull()
     expect(card(at('2027-01-02', pay(100000), put(groceries, 30000))).since!.when).toBe('since you last stuffed, dec 20, 2026')
-  })
-})
-
-describe('the latest save', () => {
-  const words = (b: Budget) => [latestWords(b.latest!, b, 'en-US'), undoneWords(b.latest!, b)]
-  it.each([
-    ['income today', [pay(200000)], 'added $2,000.00', 'undone. $2,000.00 is taken back out of ready to stuff'],
-    ['income on its way', [pay(80000, '2026-12-24')], 'scheduled $800.00 for dec 24', 'undone. $800.00 is no longer scheduled'],
-    ['income from before', [pay(50000, '2026-12-18')], 'added $500.00, dated dec 18', 'undone. $500.00 is taken back out of ready to stuff'],
-    ['one envelope', [pay(50000), put(groceries, 20000)], 'put $200.00 into groceries', 'undone. $200.00 is ready to stuff again'],
-  ] as const)('%s', (_, rows, says, undone) => {
-    expect(words(at('2026-12-20', ...rows))).toEqual([says, undone])
   })
 })

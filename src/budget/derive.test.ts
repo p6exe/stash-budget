@@ -30,16 +30,17 @@ const ALL = [groceries, fun, rent, phone, fund]
 
 type Fields<M = Movement> = M extends Movement ? Omit<M, 'id' | 'recordedAt' | 'note'> : never
 
-/** A readable ledger: movements get ids and recordedAt in the order they are written. */
+/** A readable ledger: movements get ids and recordedAt in the order they are written. `stuff` is the stuff sheet's, `fromReady` a move. */
 function book(envelopes: readonly Envelope[] = ALL, rollover: readonly RolloverChange[] = []) {
   const movements: Movement[] = []
-  const write = (m: Fields) => {
-    movements.push({ ...m, id: `m${movements.length}` as MovementId, recordedAt: movements.length as Timestamp, note: '' } as Movement)
+  const write = (m: Fields, id = `m${movements.length}`) => {
+    movements.push({ ...m, id: id as MovementId, recordedAt: movements.length as Timestamp, note: '' } as Movement)
     return api
   }
   const api = {
     income: (date: string, amount: number) => write({ kind: 'income', date: d(date), amount: $(amount) }),
-    stuff: (date: string, to: Envelope, amount: number) => write({ kind: 'stuff', date: d(date), to: to.id, amount: $(amount) }),
+    stuff: (date: string, to: Envelope, amount: number) => write({ kind: 'stuff', date: d(date), to: to.id, amount: $(amount) }, `m${movements.length}/${to.id}`),
+    fromReady: (date: string, to: Envelope, amount: number) => write({ kind: 'stuff', date: d(date), to: to.id, amount: $(amount) }),
     move: (date: string, from: Envelope, to: Envelope | typeof READY, amount: number) =>
       write({ kind: 'move', date: d(date), from: from.id, to: (to === READY ? READY : to.id) as Pot, amount: $(amount) }),
     expense: (date: string, from: Envelope, amount: number) => write({ kind: 'expense', date: d(date), from: from.id, amount: $(amount) }),
@@ -215,6 +216,13 @@ describe('spent since you last stuffed', () => {
     expect(since.spent).toBe(74352)
     expect(since.spentByKind).toEqual({ variable: 4210, fixed: 70142, savings: 0 })
     expect(since.bar).toEqual({ variable: 10000 - 999 - 4210 + 5000, fixed: 0, spent: 74352 })
+  })
+
+  it('does not start over when money is moved out of ready, and is null when that is all there was', () => {
+    const moved = book().income('2026-12-01', 10000).fromReady('2026-12-02', groceries, 1000)
+    expect(moved.at('2026-12-11').spentSinceLastStuff).toBeNull()
+    const b = moved.stuff('2026-12-03', groceries, 1000).expense('2026-12-04', groceries, 300).fromReady('2026-12-05', groceries, 500).at('2026-12-11')
+    expect(b.spentSinceLastStuff).toMatchObject({ on: '2026-12-03', spent: 300 })
   })
 
   it('on payday, excludes an expense recorded before the stuff and includes one after', () => {
@@ -397,18 +405,46 @@ describe('income on its way and the latest save', () => {
     ['backdated', '2026-12-02'],
     ['scheduled', '2026-12-24'],
   ])('the latest save is the last one written, even %s', (_, date) => {
-    expect(budget(income('old', '2026-12-11', 100, at(9)), income('new', date, 200, at(10))).latest).toEqual({ kind: 'income', id: 'new', amount: 200, date })
+    expect(budget(income('old', '2026-12-11', 100, at(9)), income('new', date, 200, at(10))).latest).toMatchObject({ kind: 'income', id: 'new', amount: 200, date })
   })
 
   it('gathers every row of one stuffing and leaves out others', () => {
     const stuff = (id: string, e: Envelope, amount: number, when: Timestamp) => row({ kind: 'stuff', date: d('2026-12-11'), to: e.id, amount: $(amount) }, id, when)
     const b = budget(income('pay', '2026-12-11', 10000, at(8)), stuff('a/groceries', groceries, 100, at(9)), stuff('b/groceries', groceries, 200, at(10)), stuff('b/rent', rent, 300, at(10)))
-    expect(b.latest).toEqual({ kind: 'stuffing', id: 'b', amount: 500, into: ['groceries', 'rent'] })
+    expect(b.latest).toMatchObject({ kind: 'stuffing', id: 'b', amount: 500, rows: [{ to: 'groceries' }, { to: 'rent' }] })
   })
 
-  it('is null for a save made yesterday, or when the newest movement is not an income or a stuffing', () => {
+  it('is null for a save made yesterday, or when the newest one names an archived envelope', () => {
+    const back = row({ kind: 'move', date: d('2026-12-11'), from: groceries.id, to: READY, amount: $(50) }, 'back', at(10))
     expect(budget(income('pay', '2026-12-11', 100, at(23, 10))).latest).toBeNull()
-    expect(budget(income('pay', '2026-12-11', 100, at(9)), row({ kind: 'move', date: d('2026-12-11'), from: groceries.id, to: READY, amount: $(50) }, 'back', at(10))).latest).toBeNull()
+    expect(budget(income('pay', '2026-12-11', 100, at(9)), back).latest).toMatchObject({ kind: 'move', id: 'back' })
+    expect(deriveBudget({ settings: DEFAULT_SETTINGS, envelopes: [{ ...groceries, archived: true }], movements: [back] }, d('2026-12-11')).latest).toBeNull()
+  })
+})
+
+describe('the envelope a new expense starts on', () => {
+  it('is the one of the last expense saved, whatever its date, skipping archived envelopes and paid bills', () => {
+    const b = book().income('2026-12-01', 10000).expense('2026-12-11', groceries, 100).expense('2026-12-02', fun, 100)
+    expect(b.at('2026-12-11').lastSpentFrom).toBe(fun.id)
+    const paid = { ...b.movements[2], id: 'pay:rent:2026-12' as MovementId, from: rent.id, recordedAt: 9 as Timestamp } as Movement
+    const gone = [groceries, { ...fun, archived: true }, rent]
+    expect(deriveBudget({ settings: DEFAULT_SETTINGS, envelopes: ALL, movements: [...b.movements, paid] }, d('2026-12-11')).lastSpentFrom).toBe(fun.id)
+    expect(deriveBudget({ settings: DEFAULT_SETTINGS, envelopes: gone, movements: b.movements }, d('2026-12-11')).lastSpentFrom).toBe(groceries.id)
+    expect(book().income('2026-12-01', 100).at('2026-12-11').lastSpentFrom).toBeNull()
+  })
+})
+
+describe('what ready to stuff is made of', () => {
+  it('starts from what was ready at the end of last month, and the parts add up', () => {
+    const ready = book([groceries], [{ from: mk('2026-12'), on: false }])
+      .income('2026-11-01', 10000)
+      .stuff('2026-11-02', groceries, 4000)
+      .income('2026-12-01', 5000)
+      .fromReady('2026-12-02', groceries, 3000)
+      .move('2026-12-03', groceries, READY, 500)
+      .at('2026-12-11').ready
+    expect(ready).toMatchObject({ carriedIn: 6000, incomeThisMonth: 5000, stuffedThisMonth: 3000, returnedThisMonth: 4500, amount: 12500, used: true })
+    expect(book().income('2026-12-24', 100).at('2026-12-11').ready).toMatchObject({ carriedIn: 0, used: false })
   })
 })
 

@@ -1,6 +1,6 @@
 // What the budget card says, decided once from the Budget, as present.ts does for tiles. The
 // component renders this and makes no choices.
-import type { Budget, LatestEntry, SpentSinceStuff } from '../budget/derive.ts'
+import type { Budget, SpentSinceStuff } from '../budget/derive.ts'
 import { fraction, sum, toCents } from '../budget/money.ts'
 import { shortDate } from '../envelopes/present.ts'
 
@@ -44,10 +44,10 @@ export function presentCard(budget: Budget, locale?: string): Card {
   }
 }
 
-function toneOf({ ready, spentSinceLastStuff }: Budget): CardTone {
+function toneOf({ ready }: Budget): CardTone {
   if (ready.amount > 0) return 'ready'
   if (ready.amount < 0) return 'over'
-  if (spentSinceLastStuff) return 'done'
+  if (ready.used) return 'done'
   return ready.coming ? 'waiting' : 'start'
 }
 
@@ -84,20 +84,4 @@ function sinceOf({ on, spent, bar }: SpentSinceStuff, { format, today }: Budget,
     when: `since you last stuffed, ${shortDate(on, locale, { year: on.slice(0, 4) !== today.slice(0, 4) })}`,
     parts: total === 0 ? [] : (['variable', 'fixed', 'spent'] as const).map((key) => ({ key, amount: format(bar[key]), share: fraction(bar[key], total) })),
   }
-}
-
-type Context = Pick<Budget, 'format' | 'today' | 'envelope'>
-
-/** "added $2,000.00", "scheduled $800.00 for dec 24", "put $2,000.00 into 6 envelopes". */
-export function latestWords(latest: LatestEntry, { format, today, envelope }: Context, locale?: string): string {
-  const amount = format(latest.amount)
-  if (latest.kind === 'stuffing') return `put ${amount} into ${latest.into.length === 1 ? envelope(latest.into[0])!.envelope.name : `${latest.into.length} envelopes`}`
-  if (latest.date === today) return `added ${amount}`
-  return latest.date > today ? `scheduled ${amount} for ${shortDate(latest.date, locale)}` : `added ${amount}, dated ${shortDate(latest.date, locale)}`
-}
-
-export function undoneWords(latest: LatestEntry, { format, today }: Context): string {
-  const amount = format(latest.amount)
-  if (latest.kind === 'stuffing') return `undone. ${amount} is ready to stuff again`
-  return latest.date > today ? `undone. ${amount} is no longer scheduled` : `undone. ${amount} is taken back out of ready to stuff`
 }

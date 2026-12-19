@@ -5,7 +5,7 @@ import { deriveBudget, type SavingsView } from './derive.ts'
 import type { LocalDate } from './dates.ts'
 import { createStore } from './store.ts'
 import { SEED_MARKER, seedBackup } from './seed.ts'
-import type { EnvelopeDraft, EnvelopeId, MovementDraft } from './model.ts'
+import { adding, type EnvelopeDraft, type EnvelopeId, type MovementDraft } from './model.ts'
 
 const seeded = (today: string) => deriveBudget(seedBackup(today as LocalDate), today as LocalDate)
 const seedId = (slug: string) => `${SEED_MARKER}:${slug}` as EnvelopeId
@@ -48,7 +48,7 @@ describe('dev seed', () => {
     const stash = new StashDb('seed-rules')
     const store = createStore(stash)
     for (const { order: _order, archived: _archived, createdOn, ...draft } of envelopes) await store.saveEnvelope(draft as EnvelopeDraft, createdOn)
-    await store.record(today, ...movements.map(({ recordedAt: _recordedAt, ...draft }) => draft as MovementDraft))
+    await store.change(adding(...movements.map(({ recordedAt: _recordedAt, ...draft }) => draft as MovementDraft)), today)
     const snapshot = await store.load()
     expect(snapshot.envelopes).toEqual(expect.arrayContaining([...envelopes]))
     expect(deriveBudget(snapshot, today).ready.amount).toBe(61108)

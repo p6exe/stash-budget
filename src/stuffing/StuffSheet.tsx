@@ -1,11 +1,10 @@
 // Split ready to stuff across envelopes: one sheet for all of them and for one (`at`).
 import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { newEntryId, stuffDrafts, type EnvelopeId } from '../budget/model.ts'
+import { adding, newEntryId, stuffDrafts, type EnvelopeId } from '../budget/model.ts'
 import { toCents, type Cents } from '../budget/money.ts'
-import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
-import { useSave } from '../budget/useSave.ts'
+import { useCommit } from '../budget/useCommit.ts'
 import { AmountField } from '../entry/AmountField.tsx'
 import { Keypad } from '../entry/Keypad.tsx'
 import type { Pad } from '../entry/pad.ts'
@@ -28,7 +27,7 @@ const wordsId = (id: EnvelopeId) => `stuff-words-${id}`
 
 export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
   const { open } = useSheets()
-  const { budget, save, phase, failure } = useSave()
+  const { budget, commit, phase, failure } = useCommit()
   // One id for this sheet's life, so a double tap or a retry writes the same rows.
   const [entry] = useState(newEntryId)
   const [draft, setDraft] = useState(EMPTY_DRAFT)
@@ -85,7 +84,7 @@ export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
   const submit = async () => {
     if (plan.save.state !== 'fits') return
     const { amounts } = plan.save
-    if (!(await save(() => store.record(budget.today, ...stuffDrafts(entry, amounts, budget.today))))) return
+    if (!(await commit(adding(...stuffDrafts(entry, amounts, budget.today))))) return
     if (sheet.at) open({ kind: 'envelope', id: sheet.at })
     else close(BUDGET_CARD_ID)
   }
@@ -139,7 +138,7 @@ export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
     >
       <div className={styles.fills}>
         {fillsFor(budget).map((kind) => (
-          <button key={kind} type="button" className={styles.chip} onClick={() => fill(kind)}>
+          <button key={kind} type="button" className={controls.chip} onClick={() => fill(kind)}>
             {FILL_LABELS[kind]}
           </button>
         ))}
@@ -222,16 +221,16 @@ function Shortcuts({ row, onPick, onDone }: { row: PlanRow; onPick: (cents: Cent
   return (
     <div className={styles.shortcuts}>
       {needed > 0 && needed !== amount && needed < most && (
-        <button type="button" className={styles.chip} onClick={() => onPick(toCents(needed))}>
+        <button type="button" className={controls.chip} onClick={() => onPick(toCents(needed))}>
           needs {format(toCents(needed))}
         </button>
       )}
       {most > 0 && most !== amount && (
-        <button type="button" className={styles.chip} onClick={() => onPick(most)}>
+        <button type="button" className={controls.chip} onClick={() => onPick(most)}>
           the rest, {format(most)}
         </button>
       )}
-      <button type="button" className={styles.done} onClick={onDone}>
+      <button type="button" className={`${controls.chip} ${styles.done}`} onClick={onDone}>
         done
       </button>
     </div>

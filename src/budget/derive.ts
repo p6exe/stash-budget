@@ -9,20 +9,25 @@ import {
   entryOf,
   firstBillMonth,
   flowOf,
+  isBillPayment,
   isEnvelopeId,
+  isStuffing,
   rolloverInto,
   type EntryId,
   type Envelope,
   type EnvelopeId,
   type EnvelopeKind,
   type FixedEnvelope,
+  type Expense,
   type Movement,
+  type Pot,
   type Rejection,
   type SavingsEnvelope,
   type Settings,
-  type Stuff,
+  type Timestamp,
   type VariableEnvelope,
 } from './model.ts'
+import { entriesOf, entryFrom, historyOf, newestOf, type Entry, type History } from './entries.ts'
 
 export type Snapshot = {
   readonly settings: Settings
@@ -35,13 +40,26 @@ export type Snapshot = {
 export type Budget = {
   readonly today: LocalDate
   readonly thisMonth: MonthKey
+  /** What it was computed from: tryChange rebuilds the budget with a change in it. */
+  readonly snapshot: Snapshot
   readonly settings: Settings
   /** formatMoney in the budget's currency. */
   format(c: Cents): string
   readonly ready: ReadyToStuff
-  /** The save undo takes back: the newest one in the ledger, if it was made today and is an income or a stuffing. */
-  readonly latest: LatestEntry | null
-  /** null until the first stuff. */
+  /** The newest save, if it was made today and names no archived envelope, whose rows can't change. useCommit offers its undo. */
+  readonly latest: Entry | null
+  /** When the newest save was made, 0 before the first. */
+  readonly newestAt: Timestamp
+  /** The envelope a new expense starts on: the last one spent from by hand that is still active. */
+  readonly lastSpentFrom: EnvelopeId | null
+  /** Whether an envelope ever had money put in it. Before that there is nothing to spend. */
+  readonly everFunded: boolean
+  /** What a pot holds today: ready.amount for READY. */
+  balance(pot: Pot): Cents
+  entry(id: EntryId): Entry | undefined
+  /** Every save, or those that touch `pot`. Built when first asked for, then kept. */
+  history(pot?: Pot): History
+  /** null until the first stuffing. Moving money out of ready is not one. */
   readonly spentSinceLastStuff: SpentSinceStuff | null
   /** One group per kind, in ENVELOPE_KINDS order, archived envelopes left out. */
   readonly groups: readonly EnvelopeGroup[]
@@ -63,25 +81,26 @@ export type ArchivePlan = { readonly ok: true; readonly returns: Cents } | { rea
 
 export type ReadyToStuff = {
   /**
-   * store.record refuses a stuffing that would take it below zero. It can still be negative when
-   * the past changes under it: the phone's date moves, or a backup is restored.
+   * store.change refuses a stuffing or a move that would take it below zero. It can still be
+   * negative when the past changes under it: income is lowered or deleted, or the phone's date moves.
    */
   readonly amount: Cents
+  /** What was ready when this month began. carriedIn + income + returned − stuffed is `amount`. */
+  readonly carriedIn: Cents
+  /** Whether any money up to today ever went in or out of it. */
+  readonly used: boolean
   /** Income dated after today, so money saved for later is never invisible. `next` is the earliest day. */
   readonly coming: { readonly amount: Cents; readonly count: number; readonly next: LocalDate } | null
   readonly depositsThisMonth: number
   readonly incomeThisMonth: Cents
+  /** Stuffed, or moved out to an envelope. */
   readonly stuffedThisMonth: Cents
   /** Moves back to ready plus leftovers returned on the 1st (rollover off). */
   readonly returnedThisMonth: Cents
 }
 
-export type LatestEntry =
-  | { readonly kind: 'income'; readonly id: EntryId; readonly amount: Cents; readonly date: LocalDate }
-  | { readonly kind: 'stuffing'; readonly id: EntryId; readonly amount: Cents; readonly into: readonly EnvelopeId[] }
-
 export type SpentSinceStuff = {
-  /** Date of the latest stuff. */
+  /** Date of the latest stuffing. */
   readonly on: LocalDate
   readonly spent: Cents
   readonly spentByKind: Readonly<Record<EnvelopeKind, Cents>>
@@ -302,7 +321,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
   }
 
   const positiveTotal = (kind: EnvelopeKind) => sum(groups.find((g) => g.kind === kind)!.envelopes.map((v) => positivePart(v.balance)))
-  const lastStuff = posted.findLastIndex((m) => m.kind === 'stuff')
+  const lastStuff = posted.findLastIndex(isStuffing)
   let spentSinceLastStuff: SpentSinceStuff | null = null
   if (lastStuff >= 0) {
     const byKind: Record<EnvelopeKind, number> = { variable: 0, fixed: 0, savings: 0 }
@@ -315,6 +334,16 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
       bar: { variable: positiveTotal('variable'), fixed: positiveTotal('fixed'), spent },
     }
   }
+
+  let grouped: readonly Entry[] | null = null
+  const entries = () => (grouped ??= entriesOf(ledger))
+  const histories = new Map<Pot | undefined, History>()
+  const history = (pot?: Pot): History => {
+    let found = histories.get(pot)
+    if (!found) histories.set(pot, (found = historyOf(entries(), today, pot)))
+    return found
+  }
+  const isActive = (id: EnvelopeId) => byId.get(id)?.archived === false
 
   const firstPosted = posted[0]?.date
   const dayState = (date: LocalDate): DayState => {
@@ -359,17 +388,26 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
   return {
     today,
     thisMonth,
+    snapshot,
     settings,
     format: (c) => formatMoney(c, settings.currency),
     ready: {
       amount: now.ready,
+      carriedIn: walkTo(addMonths(thisMonth, -1))?.ready ?? ZERO,
+      used: now.returned > 0 || posted.some((m) => Object.values(flowOf(m)).includes(READY)),
       coming: comingIncome(scheduled),
       depositsThisMonth: nowTotals?.deposits ?? 0,
       incomeThisMonth: toCents(nowTotals?.income ?? 0),
       stuffedThisMonth: toCents(nowTotals?.readyOut ?? 0),
       returnedThisMonth: toCents((nowTotals ? nowTotals.readyIn - nowTotals.income : 0) + now.returned),
     },
-    latest: latestEntry(ledger, today),
+    latest: latestEntry(ledger, today, isActive),
+    newestAt: newestOf(ledger)?.recordedAt ?? (0 as Timestamp),
+    lastSpentFrom: newestOf(ledger.filter((m): m is Expense => m.kind === 'expense' && isActive(m.from) && !isBillPayment(m.id)))?.from ?? null,
+    everFunded: posted.some((m) => isEnvelopeId(flowOf(m).to)),
+    balance: (pot) => (pot === READY ? now.ready : (views.get(pot)?.balance ?? ZERO)),
+    entry: (id) => entries().find((entry) => entry.id === id),
+    history,
     spentSinceLastStuff,
     groups,
     archived,
@@ -389,14 +427,13 @@ function comingIncome(scheduled: readonly Movement[]): ReadyToStuff['coming'] {
 }
 
 /** Newest by when it was saved, not by its date, so a backdated or scheduled income counts as just saved. */
-function latestEntry(ledger: readonly Movement[], today: LocalDate): LatestEntry | null {
-  const newest = ledger.reduce<Movement | null>((best, m) => (best && best.recordedAt > m.recordedAt ? best : m), null)
+function latestEntry(ledger: readonly Movement[], today: LocalDate, isActive: (id: EnvelopeId) => boolean): Entry | null {
+  const newest = newestOf(ledger)
   if (!newest || localDateOf(new Date(newest.recordedAt)) !== today) return null
   const id = entryOf(newest.id)
-  if (newest.kind === 'income') return { kind: 'income', id, amount: newest.amount, date: newest.date }
-  if (newest.kind !== 'stuff') return null
-  const rows = ledger.filter((m) => m.kind === 'stuff' && entryOf(m.id) === id)
-  return { kind: 'stuffing', id, amount: sum(rows.map((m) => m.amount)), into: rows.map((m) => (m as Stuff).to) }
+  const rows = ledger.filter((m) => entryOf(m.id) === id)
+  const envelopes = rows.flatMap((m) => Object.values(flowOf(m))).filter(isEnvelopeId)
+  return envelopes.every(isActive) ? entryFrom(id, rows) : null
 }
 
 function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): EnvelopeView {

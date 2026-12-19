@@ -2,10 +2,9 @@
 // movement has, so the expense and move entries of Phase 4 share this layout.
 import { useRef, useState } from 'react'
 import { parseLocalDate, type LocalDate } from '../budget/dates.ts'
-import { newMovementId } from '../budget/model.ts'
+import { adding, newMovementId } from '../budget/model.ts'
 import { toAmount, ZERO } from '../budget/money.ts'
-import { store } from '../budget/store.ts'
-import { useSave } from '../budget/useSave.ts'
+import { useCommit } from '../budget/useCommit.ts'
 import controls from '../shell/controls.module.css'
 import { CalendarIcon } from '../shell/icons.tsx'
 import { SaveButton } from '../shell/SaveButton.tsx'
@@ -24,7 +23,7 @@ const DATE_NOTE_ID = 'add-entry-date-note'
 const NOTE_MAX = 80
 
 export function AddSheet({ close }: SheetProps<'add'>) {
-  const { budget, save, phase, failure } = useSave()
+  const { budget, commit, phase, failure } = useCommit()
   // One id for this sheet's life, so a double tap or a retry writes the same income.
   const [id] = useState(newMovementId)
   const [pad, setPad] = useState<Pad>({ cents: ZERO, selected: false })
@@ -43,7 +42,7 @@ export function AddSheet({ close }: SheetProps<'add'>) {
   const submit = async () => {
     if (!amount) return amountField.current?.focus()
     if (!when.ok) return dateField.current?.focus()
-    if (!(await save(() => store.record(today, { kind: 'income', id, amount, date, note: note.trim() })))) return
+    if (!(await commit(adding({ kind: 'income', id, amount, date, note: note.trim() })))) return
     // The card is the offer to stuff, so go where it is. This also scrolls to the top.
     selectTab('envelopes')
     close(BUDGET_CARD_ID)

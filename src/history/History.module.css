@@ -1,0 +1,20 @@
+/* ---- the undo line ------------------------------------------------------------------ */
+
+.undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Focus lands here only to be read out, and nothing here can be pressed. */
+.did:focus {
+  outline: none;
+}
+
+.undo + p {
+  margin-block-start: 8px;
+}
