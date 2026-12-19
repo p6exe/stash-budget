@@ -3,15 +3,15 @@
 // keeps that one underneath, as a value and not a mounted dialog: back() renders it again from
 // today's budget, where it was scrolled to.
 import { createContext, use, type ComponentType } from 'react'
-import type { EnvelopeId } from '../budget/model.ts'
+import type { EntryId, EnvelopeId } from '../budget/model.ts'
 import type { EntryStart } from '../entry/form.ts'
 import type { FormStart } from '../envelopes/form.ts'
 
 export type Sheet =
   /** The one entry form: a new expense, move or income, or an old one to edit or delete. */
   | { readonly kind: 'entry'; readonly start: EntryStart }
-  /** Split ready to stuff across envelopes. `at` starts on that envelope's amount. */
-  | { readonly kind: 'stuff'; readonly at?: EnvelopeId }
+  /** Split ready to stuff across envelopes, or edit the stuffing `entry`. `at` starts on that envelope's amount. */
+  | { readonly kind: 'stuff'; readonly at?: EnvelopeId; readonly entry?: EntryId }
   | { readonly kind: 'settings' }
   /** Tapping a tile: the envelope's balance, status, settings, stuff, edit and archive. */
   | { readonly kind: 'envelope'; readonly id: EnvelopeId }

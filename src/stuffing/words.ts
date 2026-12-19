@@ -41,7 +41,10 @@ function splitWords({ filled, capped, left }: FillReport, { format }: Context): 
 /** Under an envelope's name, live as its amount changes. */
 export function rowWords({ view, amount }: PlanRow, { format }: Pick<Budget, 'format'>, locale?: string): string {
   const { needed } = view
-  if (needed === null) return amount > 0 ? `will have ${format(toCents(view.balance + amount))}` : `has ${format(view.balance)}`
+  const balance = toCents(view.balance + amount)
+  // A stuffing lowered below what was spent from it since.
+  if (balance < 0 && amount > 0) return `overspent by ${format(toCents(-balance))}`
+  if (needed === null) return amount > 0 ? `will have ${format(balance)}` : `has ${format(view.balance)}`
   return `${prefix(view, locale)}${standing(needed, amount, view, format)}`
 }
 

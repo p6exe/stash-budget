@@ -49,7 +49,8 @@ function shown(budget: Budget, draft: Draft): Draft {
 
 const totalOf = (draft: Draft): Cents => sum(Array.from(draft.values(), (entry) => entry.amount))
 
-export function planStuffing(budget: Budget, draft: Draft): Plan {
+/** `already` is what a stuffing being edited took before: no more than that fits even with nothing ready. */
+export function planStuffing(budget: Budget, draft: Draft, already: Cents = ZERO): Plan {
   const entries = shown(budget, draft)
   const total = totalOf(entries)
   const left = toCents(budget.ready.amount - total)
@@ -63,7 +64,7 @@ export function planStuffing(budget: Budget, draft: Draft): Plan {
       return { kind: group.kind, rows, total: sum(rows.map((r) => r.amount)) }
     })
   const save: Plan['save'] =
-    total === 0 ? { state: 'empty' } : left < 0 ? { state: 'over', by: toCents(-left) } : { state: 'fits', amounts: new Map(Array.from(entries, ([id, entry]) => [id, entry.amount])) }
+    total === 0 ? { state: 'empty' } : left < 0 && total > already ? { state: 'over', by: toCents(-left) } : { state: 'fits', amounts: new Map(Array.from(entries, ([id, entry]) => [id, entry.amount])) }
   return { groups, total, left, save }
 }
 

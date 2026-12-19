@@ -1,41 +1,62 @@
-// Split ready to stuff across envelopes: one sheet for all of them and for one (`at`).
-import { useLayoutEffect, useRef, useState } from 'react'
+// Split ready to stuff across envelopes: one sheet for all of them and for one (`at`), and for
+// changing a stuffing that was saved (`entry`).
+import { use, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { adding, newEntryId, stuffDrafts, type EnvelopeId } from '../budget/model.ts'
-import { toCents, type Cents } from '../budget/money.ts'
+import { sameRows } from '../budget/change.ts'
+import { adding, deleting, newEntryId, stuffDrafts, type EnvelopeId } from '../budget/model.ts'
+import { toCents, ZERO, type Cents } from '../budget/money.ts'
+import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { useCommit } from '../budget/useCommit.ts'
 import { AmountField } from '../entry/AmountField.tsx'
+import { dayName } from '../entry/date.ts'
 import { Keypad } from '../entry/Keypad.tsx'
 import type { Pad } from '../entry/pad.ts'
 import { KIND_COPY } from '../envelopes/kinds.ts'
+import { entryRowId, SHEET_UNDO_ID, UNDO_ID } from '../history/rows.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
 import controls from '../shell/controls.module.css'
 import { SaveButton } from '../shell/SaveButton.tsx'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
-import type { SheetProps } from '../shell/sheets.ts'
+import { FrameContext, type SheetProps } from '../shell/sheets.ts'
 import { BUDGET_CARD_ID } from './card.ts'
 import { applyFill, EMPTY_DRAFT, fillsFor, planStuffing, setAmount, type Fill, type Plan, type PlanRow } from './plan.ts'
+import { draftFrom, replan, replanned, type Stuffing } from './replan.ts'
 import { FILL_LABELS, fillWords, rowWords } from './words.ts'
 import styles from './Stuffing.module.css'
 
 const SAVE_ID = 'stuff-save'
 const OVER_ID = 'stuff-over'
+const LOCKED_ID = 'stuff-locked'
 const rowId = (id: EnvelopeId) => `stuff-row-${id}`
 const fieldId = (id: EnvelopeId) => `stuff-amount-${id}`
 const wordsId = (id: EnvelopeId) => `stuff-words-${id}`
 
-export function StuffSheet({ sheet, back }: SheetProps<'stuff'>) {
-  const { budget, commit, phase, failure } = useCommit()
+export function StuffSheet(props: SheetProps<'stuff'>) {
+  // Another tab changed the stuffing: "show it" starts over from what is there now.
+  const [round, setRound] = useState(0)
+  return <Planner key={round} {...props} reload={() => setRound(round + 1)} />
+}
+
+function Planner({ sheet, back, reload }: SheetProps<'stuff'> & { reload: () => void }) {
+  const { budget: whole, save, commit, phase, failure } = useCommit()
+  const nested = use(FrameContext)?.nested === true
   // One id for this sheet's life, so a double tap or a retry writes the same rows.
   const [entry] = useState(newEntryId)
-  const [draft, setDraft] = useState(EMPTY_DRAFT)
+  const [original] = useState<Stuffing | null>(() => {
+    const found = sheet.entry && whole.entry(sheet.entry)
+    return found && found.kind === 'stuffing' ? found : null
+  })
+  const { base: budget, locked, already } = useMemo(() => (original ? replan(whole, original) : { base: whole, locked: [], already: ZERO }), [whole, original])
+  const [draft, setDraft] = useState(() => (original ? draftFrom(original) : EMPTY_DRAFT))
+  /** Which press `phase` is about. */
+  const [pressed, setPressed] = useState<'save' | 'delete' | EnvelopeId>('save')
   /** The row being typed into: the keypad shows while there is one. `selected` is its Pad's. */
   const [typing, setTyping] = useState<{ readonly id: EnvelopeId; readonly selected: boolean } | null>(sheet.at ? { id: sheet.at, selected: true } : null)
   const [said, setSaid] = useState('')
   const startField = useRef<HTMLInputElement>(null)
 
-  const plan = planStuffing(budget, draft)
+  const plan = planStuffing(budget, draft, already)
   const rows = plan.groups.flatMap((group) => group.rows)
   const active = rows.find((row) => row.view.envelope.id === typing?.id)
 
@@ -80,14 +101,37 @@ export function StuffSheet({ sheet, back }: SheetProps<'stuff'>) {
     document.getElementById(fieldId(id))?.focus()
     type(id)({ cents, selected: false })
   }
+  const stored = original && whole.entry(original.id)
+  const stale = original !== null && !(stored && sameRows(original.rows, stored.rows))
+  const amounts = plan.save.state === 'fits' ? plan.save.amounts : null
+  const change = amounts && (original ? replanned(original, locked, amounts) : adding(...stuffDrafts(entry, amounts, budget.today)))
+  const unchanged = original !== null && change !== null && sameRows(change.now, original.rows)
+  const blocked = !change || stale || unchanged
+  const nameOf = (id: EnvelopeId) => whole.envelope(id)!.envelope.name
   const submit = async () => {
-    if (plan.save.state !== 'fits') return
-    const { amounts } = plan.save
-    if (!(await commit(adding(...stuffDrafts(entry, amounts, budget.today))))) return
-    back(BUDGET_CARD_ID)
+    if (!change || blocked) return
+    setPressed('save')
+    if (await commit(change)) back(original ? entryRowId(original.id) : BUDGET_CARD_ID)
+  }
+  const remove = async () => {
+    if (!original || stale || locked.length > 0) return
+    setPressed('delete')
+    if (await commit(deleting(original.rows))) back(nested ? SHEET_UNDO_ID : UNDO_ID)
+  }
+  const bringBack = async (id: EnvelopeId) => {
+    setPressed(id)
+    if (await save(() => store.bringBackEnvelope(id))) document.getElementById(fieldId(id))?.focus()
   }
 
-  if (rows.length === 0) {
+  if (sheet.entry && !original) {
+    return (
+      <SheetDialog title="edit stuffing">
+        <EmptyState art="✉️" title="this is gone" body="it was deleted in another tab." />
+      </SheetDialog>
+    )
+  }
+
+  if (rows.length === 0 && !original) {
     return (
       <SheetDialog title="stuff envelopes">
         <EmptyState art="✉️" title="nothing to stuff" body="make an envelope first." />
@@ -97,7 +141,7 @@ export function StuffSheet({ sheet, back }: SheetProps<'stuff'>) {
 
   return (
     <SheetDialog
-      title="stuff envelopes"
+      title={original ? 'edit stuffing' : 'stuff envelopes'}
       initialFocus={sheet.at ? startField : undefined}
       lead={<Left plan={plan} onClear={clear} />}
       dock={
@@ -113,33 +157,67 @@ export function StuffSheet({ sheet, back }: SheetProps<'stuff'>) {
                 lower an amount or add income first.
               </p>
             )}
+            {stale && (
+              <div className={styles.stale}>
+                <p className={controls.failure} role="alert">
+                  {stored ? 'this changed in another tab' : 'this is gone. it was deleted in another tab'}
+                </p>
+                {stored && (
+                  <button type="button" className={controls.chip} onClick={reload}>
+                    show it
+                  </button>
+                )}
+              </div>
+            )}
+            {locked.length > 0 && (
+              <p id={LOCKED_ID} className={controls.hint}>
+                bring back {locked.map((m) => nameOf(m.to)).join(' and ')} to delete this.
+              </p>
+            )}
             {failure && (
               <p className={controls.failure} role="alert">
                 {failure}
               </p>
             )}
-            <SaveButton
-              type="button"
-              id={SAVE_ID}
-              phase={phase}
-              done="stuffed"
-              blocked={plan.save.state !== 'fits'}
-              aria-describedby={plan.save.state === 'over' ? OVER_ID : undefined}
-              onClick={() => void submit()}
-            >
-              {plan.save.state === 'empty' ? 'choose some amounts' : `stuff ${budget.format(plan.total)}`}
-            </SaveButton>
+            <div className={original ? styles.editing : undefined}>
+              {original && (
+                <button
+                  type="button"
+                  className={controls.secondary}
+                  aria-disabled={phase !== 'idle' || stale || locked.length > 0}
+                  aria-describedby={locked.length > 0 ? LOCKED_ID : undefined}
+                  onClick={() => void remove()}
+                >
+                  {pressed === 'delete' && phase === 'saved' ? 'deleted ✓' : 'delete'}
+                </button>
+              )}
+              <SaveButton
+                type="button"
+                id={SAVE_ID}
+                phase={pressed === 'save' ? phase : 'idle'}
+                done={original ? 'saved' : 'stuffed'}
+                blocked={blocked || (pressed !== 'save' && phase !== 'idle')}
+                aria-describedby={plan.save.state === 'over' ? OVER_ID : undefined}
+                onClick={() => void submit()}
+              >
+                {plan.save.state === 'empty' ? 'choose some amounts' : unchanged ? 'no changes yet' : original ? 'save changes' : `stuff ${budget.format(plan.total)}`}
+              </SaveButton>
+            </div>
           </>
         )
       }
     >
-      <div className={styles.fills}>
-        {fillsFor(budget).map((kind) => (
-          <button key={kind} type="button" className={controls.chip} onClick={() => fill(kind)}>
-            {FILL_LABELS[kind]}
-          </button>
-        ))}
-      </div>
+      {original ? (
+        <p className={styles.said}>stuffed {dayName(original.date, budget.today)}. change the amounts and it stays on that day.</p>
+      ) : (
+        <div className={styles.fills}>
+          {fillsFor(budget).map((kind) => (
+            <button key={kind} type="button" className={controls.chip} onClick={() => fill(kind)}>
+              {FILL_LABELS[kind]}
+            </button>
+          ))}
+        </div>
+      )}
       <p className={styles.said} role="status">
         {said}
       </p>
@@ -179,6 +257,27 @@ export function StuffSheet({ sheet, back }: SheetProps<'stuff'>) {
           </ul>
         </section>
       ))}
+      {locked.length > 0 && (
+        <section className={styles.group}>
+          <h3 className={styles.groupTitle}>archived, so it stays</h3>
+          <ul role="list" className={styles.rows}>
+            {locked.map(({ to, amount }) => (
+              <li key={to} className={styles.row}>
+                <span className={styles.emoji} aria-hidden="true">
+                  {whole.envelope(to)!.envelope.emoji}
+                </span>
+                <span className={styles.who}>
+                  <span className={styles.name}>{nameOf(to)}</span>
+                  <span className={styles.words}>got {budget.format(amount)}</span>
+                </span>
+                <button type="button" className={controls.chip} aria-label={`bring back ${nameOf(to)}`} aria-disabled={phase !== 'idle'} onClick={() => void bringBack(to)}>
+                  {pressed === to && phase === 'saved' ? "it's back ✓" : 'bring back'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </SheetDialog>
   )
 }

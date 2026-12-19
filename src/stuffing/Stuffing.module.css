@@ -294,6 +294,19 @@
   text-wrap: balance;
 }
 
+.editing {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.stale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .shortcuts {
   display: flex;
   flex-wrap: wrap;
