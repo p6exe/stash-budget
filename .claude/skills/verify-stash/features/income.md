@@ -32,7 +32,7 @@ Preconditions:
 - **Schedule.** From the overview tab, + opens the same sheet. `2062-12-24` is refused with `pick a date within a year of today`; `2026-12-24` says `scheduled. it counts from dec 24, not before`. After a double tap on `schedule $800.00` the card says `$800.00 more on dec 24` and ready is still `$2,000.00`.
 - **Past day.** $500 dated Dec 18 makes ready `$2,500.00` and the last line reads `added $500.00, dated dec 18`.
 - **Saved and live.** The amount survives a reload and shows in a second tab.
-- **Undo.** A double click on `undo: …` takes back the $500 only. Two more undos remove the scheduled income and the first income; with nothing left to undo, focus is on the card heading.
+- **Undo.** Two taps 350ms apart on `undo: …` take back the $500 only. Two more undos remove the scheduled income and the first income; with nothing left to undo, focus is on the card heading.
 - **The day comes.** With only the scheduled $800 the card says `$800.00 comes in on dec 24`. With the clock on Dec 24 it is ready, and there is no undo for an earlier day's save.
 - **Proof.** `start`, `add-today`, `ready-no-envelopes` and `add-scheduled` `.aria.txt` files; screenshots `01-start.png` through `08-waiting.png`. Run again with `--color-scheme dark`.
 

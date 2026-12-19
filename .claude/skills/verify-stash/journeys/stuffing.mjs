@@ -130,7 +130,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
 
   // Undo the stuffing with a double tap: the income before it stays. Then undo that too.
   const undo = card.getByRole('button', { name: /^undo: / })
-  await undo.dblclick()
+  await app.doubleTap(undo, 350)
   await app.readyIs('$1,000.00')
   await app.tileIs('rent', 'rent, $0.00, due dec 31, needs $701.42')
   await cardSays('added $1,000.00')

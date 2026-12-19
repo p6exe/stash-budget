@@ -43,7 +43,7 @@ export function driveApp({ page, until }, start) {
   }
   const ui = on()
 
-  /** Two taps on one spot, as far apart as a nervous finger's. The second lands on whatever is there by then. */
+  /** Two taps on one spot, as far apart as a quick finger's. The second lands on whatever is there by then. */
   const doubleTap = async (target, gap = 180) => {
     const box = await target.boundingBox()
     const spot = [box.x + box.width / 2, box.y + box.height / 2]

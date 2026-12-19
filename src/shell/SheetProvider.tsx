@@ -43,14 +43,18 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
       const el = document.getElementById(focusId)
       const at = document.activeElement
       const free = at === document.body || at === null || at === target
-      if (el && free) el.focus({ preventScroll: true })
-      return !!el || !free
+      if (!free) return true
+      el?.focus({ preventScroll: true })
+      return el !== null && document.activeElement === el
     }
     if (tryFocus()) return
     const watch = new MutationObserver(() => tryFocus() && stop())
+    // WebKit ignores focus() on an element added by the same commit that took the dialog away.
+    const frame = requestAnimationFrame(() => tryFocus() && stop())
     const timer = setTimeout(() => stop(), 2000)
     const stop = () => {
       watch.disconnect()
+      cancelAnimationFrame(frame)
       clearTimeout(timer)
     }
     watch.observe(document.body, { childList: true, subtree: true })

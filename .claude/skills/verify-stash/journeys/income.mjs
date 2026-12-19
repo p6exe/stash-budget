@@ -13,6 +13,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   const typed = () => amountField.inputValue()
   const save = (root = addSheet) => root.getByRole('button', { name: /^(add|schedule) \$|^enter an amount$/ })
   const cardSays = (text) => until(() => card.getByText(text, { exact: true }).isVisible(), `the card says "${text}"`)
+  const spoken = async () => (await card.getByRole('status').textContent()) ?? ''
   const onHeading = () => until(async () => (await app.focused()).startsWith('ready to stuff'), 'focus is on the card heading')
 
   await app.tick()
@@ -112,18 +113,22 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await tab.goto(url)
   await until(async () => (await app.on(tab).ready()) === 'ready to stuff $2,500.00', 'a second tab shows the same amount')
 
-  // A double tap on undo takes back one save, not two.
+  // A double tap on undo takes back one save, not two. The taps are far enough apart for the first
+  // undo to be written and the save before it to be next in line.
   const undo = card.getByRole('button', { name: /^undo: / })
-  await undo.dblclick()
+  await app.doubleTap(undo, 350)
   await app.readyIs('$2,000.00')
-  await cardSays('scheduled $800.00 for dec 24')
-  check(await card.getByText('$800.00 more on dec 24').isVisible(), 'the save before it is untouched by the second tap')
+  await until(async () => (await spoken()).startsWith('undone. $500.00 '), 'undoing the $500.00 is spoken')
+  // Nothing to wait for when nothing should happen: give a second undo time to show, then look.
+  await new Promise((r) => setTimeout(r, 600))
+  check(await card.getByText('scheduled $800.00 for dec 24').isVisible(), 'the second tap undid nothing: the $800.00 is next in line')
+  check(await card.getByText('$800.00 more on dec 24').isVisible(), 'and still on its way')
   await until(async () => (await app.on(tab).ready()) === 'ready to stuff $2,000.00', 'the second tab follows the undo')
   await tab.close()
   await undo.click()
   await cardSays('added $2,000.00')
   check(!(await card.getByText('$800.00 more on dec 24').count()), 'undoing scheduled income takes its line away')
-  await until(async () => /undone\. \$800\.00 is no longer scheduled/.test((await card.getByRole('status').textContent()) ?? ''), 'the undo is spoken')
+  await until(async () => (await spoken()) === 'undone. $800.00 is no longer scheduled', 'the undo is spoken')
   await undo.focus()
   await page.keyboard.press('Enter')
   await app.readyIs('$0.00')
