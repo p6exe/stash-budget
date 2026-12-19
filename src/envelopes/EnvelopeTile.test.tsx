@@ -28,7 +28,7 @@ function tile(envelope: Envelope, movements: Movement[], today = '2026-12-11') {
   const budget = deriveBudget({ settings: DEFAULT_SETTINGS, envelopes: [groceries, phone, fund], movements: [income, ...movements] }, d(today))
   const html = renderToStaticMarkup(
     <BudgetContext value={budget}>
-      <SheetContext value={{ open: () => {}, close: () => {} }}>
+      <SheetContext value={{ open: () => {}, back: () => {}, close: () => {} }}>
         <EnvelopeTile view={budget.envelope(envelope.id)!} />
       </SheetContext>
     </BudgetContext>,

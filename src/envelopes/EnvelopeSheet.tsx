@@ -25,7 +25,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
   const view = budget.envelope(sheet.id)
   if (!view) {
     return (
-      <SheetDialog title="envelope" onClose={() => close()}>
+      <SheetDialog title="envelope">
         <EmptyState art="✉️" title="this envelope is gone" body="it may have changed in another tab." />
       </SheetDialog>
     )
@@ -35,7 +35,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
   const p = present(view, budget)
   const movedOut = toCents(view.added - view.putIn)
   return (
-    <SheetDialog title={envelope.name} onClose={() => close()}>
+    <SheetDialog title={envelope.name}>
       <div className={styles.hero} data-tone={p.tone}>
         <span className={styles.heroEmoji} aria-hidden="true">
           {envelope.emoji}
@@ -63,7 +63,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
       </Rows>
 
       <div className={styles.actions}>
-        <button type="button" className={controls.secondary} onClick={() => open({ kind: 'envelope-form', start: { mode: 'edit', id: envelope.id } })}>
+        <button type="button" id="envelope-edit" className={controls.secondary} aria-haspopup="dialog" onClick={() => open({ kind: 'envelope-form', start: { mode: 'edit', id: envelope.id } })}>
           edit
         </button>
         {!envelope.archived && <Archive view={view} close={close} {...saving} />}
@@ -78,7 +78,7 @@ function StuffAction({ id, canStuff }: { id: EnvelopeId; canStuff: boolean }) {
   const noteId = useId()
   return (
     <div className={styles.stuff}>
-      <button type="button" className={controls.primary} aria-haspopup="dialog" aria-disabled={!canStuff} aria-describedby={canStuff ? undefined : noteId} onClick={() => canStuff && open({ kind: 'stuff', at: id })}>
+      <button type="button" id="envelope-stuff" className={controls.primary} aria-haspopup="dialog" aria-disabled={!canStuff} aria-describedby={canStuff ? undefined : noteId} onClick={() => canStuff && open({ kind: 'stuff', at: id })}>
         stuff
       </button>
       {!canStuff && (

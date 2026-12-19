@@ -1,6 +1,7 @@
-// Which sheet is open, as one nullable value, so two sheets can never be open at once. Any
-// screen opens one through useSheets(); opening while one is open replaces it, which only the
-// open sheet itself can do because the page behind it is inert.
+// Which sheets are open, as a stack whose top one is the only one rendered, so two dialogs can
+// never be open at once. Any screen opens one through useSheets(). A sheet opened from a sheet
+// keeps that one underneath, as a value and not a mounted dialog: back() renders it again from
+// today's budget, where it was scrolled to.
 import { createContext, use, type ComponentType } from 'react'
 import type { EnvelopeId } from '../budget/model.ts'
 import type { FormStart } from '../envelopes/form.ts'
@@ -8,7 +9,7 @@ import type { FormStart } from '../envelopes/form.ts'
 export type Sheet =
   /** Log one movement. Expense and move join `entry` in Phase 4. */
   | { readonly kind: 'add'; readonly entry: 'income' }
-  /** Split ready to stuff across envelopes. `at` starts on that envelope's amount and returns to its sheet. */
+  /** Split ready to stuff across envelopes. `at` starts on that envelope's amount. */
   | { readonly kind: 'stuff'; readonly at?: EnvelopeId }
   | { readonly kind: 'settings' }
   /** Tapping a tile: the envelope's balance, status, settings, stuff, edit and archive. */
@@ -22,16 +23,32 @@ export type SheetKind = Sheet['kind']
 
 export type SheetProps<K extends SheetKind> = {
   readonly sheet: Extract<Sheet, { kind: K }>
-  /** Close; focus the element with `focusId` when the opener is gone (a new tile, after an archive). */
+  /**
+   * The way out after a save: to the sheet this one was opened from, or closed. `focusId` is where
+   * focus goes, when that element is there and the opener is gone or is not the best place.
+   */
+  readonly back: (focusId?: string) => void
+  /** Out of every sheet. */
   readonly close: (focusId?: string) => void
 }
 
 /** One component per kind: a kind without an entry fails to compile. Each renders its own SheetDialog. */
 export type SheetRegistry = { readonly [K in SheetKind]: ComponentType<SheetProps<K>> }
 
-export type Sheets = { readonly open: (sheet: Sheet) => void; readonly close: (focusId?: string) => void }
+export type Sheets = Pick<SheetProps<SheetKind>, 'back' | 'close'> & { readonly open: (sheet: Sheet) => void }
 
 export const SheetContext = createContext<Sheets | null>(null)
+
+/** The sheet this is rendered in. null on the page. */
+export type Frame = {
+  /** Opened from another sheet, so there is one to go back to. */
+  readonly nested: boolean
+  /** What a sheet needs to look as it did once the sheet over it goes away. `focusId` had focus, so a button that opens a sheet from a sheet needs an id. */
+  readonly memory: { scroll?: number; focusId?: string; shown?: number }
+  /** Named by the sheet that went back here. Comes before what had focus. */
+  readonly focusId?: string
+}
+export const FrameContext = createContext<Frame | null>(null)
 
 export function useSheets(): Sheets {
   const sheets = use(SheetContext)

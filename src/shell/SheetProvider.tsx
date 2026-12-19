@@ -1,33 +1,49 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { SheetContext, type Sheet, type SheetKind, type SheetProps, type SheetRegistry, type Sheets } from './sheets.ts'
+import { FrameContext, SheetContext, type Frame, type Sheet, type SheetKind, type SheetProps, type SheetRegistry, type Sheets } from './sheets.ts'
+
+function TopSheet({ registry, sheet, back, close }: { registry: SheetRegistry } & SheetProps<SheetKind>) {
+  const Current = registry[sheet.kind] as ComponentType<SheetProps<SheetKind>>
+  return <Current sheet={sheet} back={back} close={close} />
+}
 
 export function SheetProvider({ registry, children }: { registry: SheetRegistry; children: ReactNode }) {
-  // `n` remounts the dialog on every open, so moving from one sheet to the next never reuses state.
-  const [open, setOpen] = useState<{ sheet: Sheet; n: number } | null>(null)
-  // Focus returns to what opened the first sheet, even after one sheet hands off to another
-  // (envelope → edit → envelope), unless close names something else.
-  const isOpen = useRef(false)
+  // `n` is never used twice, so moving from one sheet to the next never reuses a dialog's state.
+  const [stack, setStack] = useState<readonly { sheet: Sheet; n: number; frame: Frame }[]>([])
+  const top = stack.at(-1)
+  // Focus returns to what opened the first sheet, unless the way out names something else.
+  const depth = useRef(0)
+  const count = useRef(0)
   const opener = useRef<Element | null>(null)
   const focusAfterClose = useRef<string | null>(null)
 
   const sheets = useMemo<Sheets>(
     () => ({
       open: (sheet) => {
-        if (!isOpen.current) opener.current = document.activeElement
-        isOpen.current = true
-        setOpen((current) => ({ sheet, n: (current?.n ?? 0) + 1 }))
+        if (depth.current === 0) opener.current = document.activeElement
+        const added = { sheet, n: ++count.current, frame: { nested: depth.current > 0, memory: {} } }
+        depth.current++
+        setStack((current) => [...current, added])
+      },
+      back: (focusId) => {
+        if (depth.current > 0) depth.current--
+        focusAfterClose.current = focusId ?? null
+        setStack((current) => {
+          const under = current.at(-2)
+          return under ? [...current.slice(0, -2), { ...under, frame: { ...under.frame, focusId } }] : []
+        })
       },
       close: (focusId) => {
-        isOpen.current = false
+        depth.current = 0
         focusAfterClose.current = focusId ?? null
-        setOpen(null)
+        setStack([])
       },
     }),
     [],
   )
 
+  const isOpen = top !== undefined
   useLayoutEffect(() => {
-    if (open) return
+    if (isOpen) return
     const focusId = focusAfterClose.current
     const target = opener.current
     focusAfterClose.current = null
@@ -45,7 +61,9 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
       const free = at === document.body || at === null || at === target
       if (!free) return true
       el?.focus({ preventScroll: true })
-      return el !== null && document.activeElement === el
+      if (el === null || document.activeElement !== el) return false
+      el.scrollIntoView({ block: 'nearest' })
+      return true
     }
     if (tryFocus()) return
     const watch = new MutationObserver(() => tryFocus() && stop())
@@ -59,13 +77,16 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
     }
     watch.observe(document.body, { childList: true, subtree: true })
     return stop
-  }, [open])
+  }, [isOpen])
 
-  const Current = open && (registry[open.sheet.kind] as ComponentType<SheetProps<SheetKind>>)
   return (
     <SheetContext value={sheets}>
       {children}
-      {open && Current && <Current key={open.n} sheet={open.sheet} close={sheets.close} />}
+      {top && (
+        <FrameContext key={top.n} value={top.frame}>
+          <TopSheet registry={registry} sheet={top.sheet} {...sheets} />
+        </FrameContext>
+      )}
     </SheetContext>
   )
 }

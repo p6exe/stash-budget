@@ -1,12 +1,20 @@
 // Open exactly while mounted: the shell decides by rendering it, so React state and the
 // dialog's own open state cannot disagree. SheetProvider puts focus back afterwards.
-import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
-import { CloseIcon } from './icons.tsx'
+//
+// ✕ is always out of every sheet. The arrow goes back: to the sheet underneath, or out of a view
+// inside this one. Escape does what the arrow does, or closes where there is none.
+import { use, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import controls from './controls.module.css'
+import { BackIcon, CloseIcon } from './icons.tsx'
+import { FrameContext, useSheets } from './sheets.ts'
 import styles from './SheetDialog.module.css'
 
 type Props = {
   readonly title: string
-  readonly onClose: () => void
+  /** Takes the heading's place on screen. The heading stays for VoiceOver. */
+  readonly switcher?: ReactNode
+  /** Back inside this sheet. Comes before the sheet underneath. */
+  readonly onBack?: () => void
   readonly children: ReactNode
   /** Pinned under the title: the number that must stay in view. */
   readonly lead?: ReactNode
@@ -16,17 +24,39 @@ type Props = {
   readonly initialFocus?: RefObject<HTMLElement | null>
 }
 
-export function SheetDialog({ title, onClose, children, lead, dock, initialFocus }: Props) {
+export function SheetDialog({ title, switcher, onBack, children, lead, dock, initialFocus }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  const { back, close } = useSheets()
+  const frame = use(FrameContext)
+  const memory = frame?.memory
+  const named = frame?.focusId
+  const goBack = onBack ?? (frame?.nested ? () => back() : null)
 
   useLayoutEffect(() => {
     const dialog = ref.current!
+    // On a phone on its side the whole sheet scrolls instead of the body.
+    const scrollers = [dialog, body.current!]
     dialog.showModal()
-    // showModal focuses the close button, and WebKit then rings it even after a tap.
-    ;(initialFocus?.current ?? dialog).focus()
-    return () => dialog.close()
-  }, [initialFocus])
+    for (const el of scrollers) el.scrollTop = memory?.scroll ?? 0
+    const inside = (id?: string) => (id ? dialog.querySelector<HTMLElement>(`#${CSS.escape(id)}`) : null)
+    const remembered = inside(named) ?? inside(memory?.focusId)
+    if (remembered) {
+      remembered.focus({ preventScroll: true })
+      remembered.scrollIntoView({ block: 'nearest' })
+    } else {
+      // showModal focuses the close button, and WebKit then rings it even after a tap.
+      ;(initialFocus?.current ?? dialog).focus()
+    }
+    return () => {
+      if (memory) {
+        memory.scroll = Math.max(...scrollers.map((el) => el.scrollTop))
+        memory.focusId = document.activeElement?.id || undefined
+      }
+      dialog.close()
+    }
+  }, [initialFocus, memory, named])
 
   return (
     <dialog
@@ -36,19 +66,27 @@ export function SheetDialog({ title, onClose, children, lead, dock, initialFocus
       tabIndex={-1}
       onCancel={(e) => {
         e.preventDefault()
-        onClose()
+        ;(goBack ?? close)()
       }}
     >
       <header className={styles.top}>
-        <h2 id={titleId} className={styles.title}>
+        {goBack && (
+          <button type="button" className={styles.round} aria-label="back" onClick={goBack}>
+            <BackIcon />
+          </button>
+        )}
+        <h2 id={titleId} className={switcher ? controls.srOnly : styles.title}>
           {title}
         </h2>
-        <button type="button" className={styles.close} aria-label="close" onClick={onClose}>
+        {switcher}
+        <button type="button" className={styles.round} aria-label="close" onClick={() => close()}>
           <CloseIcon />
         </button>
       </header>
       {lead && <div className={styles.lead}>{lead}</div>}
-      <div className={styles.body}>{children}</div>
+      <div ref={body} className={styles.body}>
+        {children}
+      </div>
       {dock && <div className={styles.dock}>{dock}</div>}
     </dialog>
   )

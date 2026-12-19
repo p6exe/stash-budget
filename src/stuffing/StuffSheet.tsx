@@ -13,7 +13,7 @@ import { EmptyState } from '../screens/EmptyState.tsx'
 import controls from '../shell/controls.module.css'
 import { SaveButton } from '../shell/SaveButton.tsx'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
-import { useSheets, type SheetProps } from '../shell/sheets.ts'
+import type { SheetProps } from '../shell/sheets.ts'
 import { BUDGET_CARD_ID } from './card.ts'
 import { applyFill, EMPTY_DRAFT, fillsFor, planStuffing, setAmount, type Fill, type Plan, type PlanRow } from './plan.ts'
 import { FILL_LABELS, fillWords, rowWords } from './words.ts'
@@ -25,8 +25,7 @@ const rowId = (id: EnvelopeId) => `stuff-row-${id}`
 const fieldId = (id: EnvelopeId) => `stuff-amount-${id}`
 const wordsId = (id: EnvelopeId) => `stuff-words-${id}`
 
-export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
-  const { open } = useSheets()
+export function StuffSheet({ sheet, back }: SheetProps<'stuff'>) {
   const { budget, commit, phase, failure } = useCommit()
   // One id for this sheet's life, so a double tap or a retry writes the same rows.
   const [entry] = useState(newEntryId)
@@ -85,13 +84,12 @@ export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
     if (plan.save.state !== 'fits') return
     const { amounts } = plan.save
     if (!(await commit(adding(...stuffDrafts(entry, amounts, budget.today))))) return
-    if (sheet.at) open({ kind: 'envelope', id: sheet.at })
-    else close(BUDGET_CARD_ID)
+    back(BUDGET_CARD_ID)
   }
 
   if (rows.length === 0) {
     return (
-      <SheetDialog title="stuff envelopes" onClose={() => close()}>
+      <SheetDialog title="stuff envelopes">
         <EmptyState art="✉️" title="nothing to stuff" body="make an envelope first." />
       </SheetDialog>
     )
@@ -100,7 +98,6 @@ export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
   return (
     <SheetDialog
       title="stuff envelopes"
-      onClose={() => close()}
       initialFocus={sheet.at ? startField : undefined}
       lead={<Left plan={plan} onClear={clear} />}
       dock={

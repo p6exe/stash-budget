@@ -51,7 +51,6 @@ export function AddSheet({ close }: SheetProps<'add'>) {
   return (
     <SheetDialog
       title="add income"
-      onClose={() => close()}
       initialFocus={amountField}
       dock={
         <>

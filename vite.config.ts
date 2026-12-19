@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 import { DEFAULT_THEME, themeCss, tokensFor } from './src/theme/palette.ts'
 
@@ -35,6 +35,7 @@ function noDevSeed(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  test: { include: ['src/**/*.test.{ts,tsx}'] },
   // GitHub Pages serves the app at https://p6exe.github.io/stash-budget/
   base: '/stash-budget/',
   plugins: [

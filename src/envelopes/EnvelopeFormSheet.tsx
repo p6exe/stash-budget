@@ -13,30 +13,29 @@ import { EmptyState } from '../screens/EmptyState.tsx'
 import controls from '../shell/controls.module.css'
 import { SaveButton } from '../shell/SaveButton.tsx'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
-import { useSheets, type SheetProps } from '../shell/sheets.ts'
+import type { SheetProps } from '../shell/sheets.ts'
 import { KIND_FIELDS, NAME_MAX, readForm, valuesOf, type FieldErrors, type FieldName, type FormValues, type KindField } from './form.ts'
 import { EMOJI_CHOICES, KIND_COPY, tileId, type EnvelopeSeed } from './kinds.ts'
 import { ordinal } from './present.ts'
 import styles from './Sheets.module.css'
 
-export function EnvelopeFormSheet({ sheet, close }: SheetProps<'envelope-form'>) {
+export function EnvelopeFormSheet({ sheet, back, close }: SheetProps<'envelope-form'>) {
   const budget = useBudget()
   const { start } = sheet
-  if (start.mode === 'create') return <EnvelopeForm kind={start.seed.kind} from={start.seed} close={close} />
+  if (start.mode === 'create') return <EnvelopeForm kind={start.seed.kind} from={start.seed} leave={close} />
   const original = budget.envelope(start.id)?.envelope
   if (!original) {
     return (
-      <SheetDialog title="edit envelope" onClose={() => close()}>
+      <SheetDialog title="edit envelope">
         <EmptyState art="✉️" title="this envelope is gone" body="it may have changed in another tab." />
       </SheetDialog>
     )
   }
-  return <EnvelopeForm kind={original.kind} from={original} close={close} />
+  return <EnvelopeForm kind={original.kind} from={original} leave={() => back()} />
 }
 
-function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: EnvelopeSeed | Envelope; close: (focusId?: string) => void }) {
+function EnvelopeForm({ kind, from, leave }: { kind: EnvelopeKind; from: EnvelopeSeed | Envelope; leave: (focusId: string) => void }) {
   const { budget, save, phase, failure } = useSave()
-  const { open } = useSheets()
   const original = 'id' in from ? from : undefined
   const [id] = useState(() => original?.id ?? newEnvelopeId())
   const [title] = useState(() => (original ? `edit ${original.name}` : KIND_COPY[kind].add))
@@ -68,14 +67,12 @@ function EnvelopeForm({ kind, from, close }: { kind: EnvelopeKind; from: Envelop
       return
     }
     if (!(await save(() => store.saveEnvelope(result.draft, budget.today)))) return
-    if (original) open({ kind: 'envelope', id })
-    else close(tileId(id))
+    leave(tileId(id))
   }
 
   return (
     <SheetDialog
       title={title}
-      onClose={() => close()}
       dock={
         <>
           {failure && (

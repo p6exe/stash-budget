@@ -19,9 +19,9 @@ import styles from './App.module.css'
 const SCREENS: Record<Tab, ComponentType> = { envelopes: EnvelopesScreen, overview: OverviewScreen }
 
 const placeholder = (title: string, art: string, body: string) =>
-  function Placeholder({ close }: { close: () => void }) {
+  function Placeholder() {
     return (
-      <SheetDialog title={title} onClose={() => close()}>
+      <SheetDialog title={title}>
         <EmptyState art={art} body={body} />
       </SheetDialog>
     )

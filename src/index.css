@@ -18,6 +18,9 @@
   --tabbar-gap: 12px;
   --content-bottom: calc(var(--tabbar-height) + 2 * var(--tabbar-gap) + var(--safe-bottom));
 
+  /* Whatever is scrolled into view stops above the floating bar. */
+  scroll-padding-block-end: var(--content-bottom);
+
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);

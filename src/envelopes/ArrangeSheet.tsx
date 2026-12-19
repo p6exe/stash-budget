@@ -10,13 +10,12 @@ import { EmptyState } from '../screens/EmptyState.tsx'
 import { ArrowDownIcon, ArrowUpIcon } from '../shell/icons.tsx'
 import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
-import type { SheetProps } from '../shell/sheets.ts'
 import { KIND_COPY } from './kinds.ts'
 import styles from './Sheets.module.css'
 
 const buttonId = (view: EnvelopeView, direction: 'earlier' | 'later') => `arrange-${view.envelope.id}-${direction}`
 
-export function ArrangeSheet({ close }: SheetProps<'arrange'>) {
+export function ArrangeSheet() {
   const budget = useBudget()
   const [said, setSaid] = useState('')
   const [failure, setFailure] = useState<string | null>(null)
@@ -43,7 +42,7 @@ export function ArrangeSheet({ close }: SheetProps<'arrange'>) {
 
   const groups = budget.groups.filter((g) => g.envelopes.length > 0)
   return (
-    <SheetDialog title="arrange envelopes" onClose={() => close()}>
+    <SheetDialog title="arrange envelopes">
       {groups.length === 0 && budget.archived.length === 0 && <EmptyState art="✉️" title="nothing to arrange yet" body="make an envelope first." />}
       {groups.map((group) => (
         <GroupRows
