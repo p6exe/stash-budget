@@ -21,6 +21,10 @@ export type Card = {
   readonly amount: string
   readonly lines: readonly string[]
   readonly canStuff: boolean
+  /** Below zero, with an envelope that still has some to give back. */
+  readonly canTakeBack: boolean
+  /** Whether the amount has anything behind it to show. */
+  readonly canOpen: boolean
   /** null until the first stuffing. */
   readonly since: Since | null
 }
@@ -35,11 +39,14 @@ export type Since = {
 export function presentCard(budget: Budget, locale?: string): Card {
   const tone = toneOf(budget)
   const hasEnvelopes = budget.groups.some((g) => g.envelopes.length > 0)
+  const canTakeBack = tone === 'over' && budget.groups.some((g) => g.envelopes.some((v) => v.balance > 0))
   return {
     tone,
     amount: budget.format(budget.ready.amount),
-    lines: linesFor(tone, budget, hasEnvelopes, locale).filter((line) => line !== null),
+    lines: linesFor(tone, budget, { hasEnvelopes, canTakeBack }, locale).filter((line) => line !== null),
     canStuff: tone === 'ready' && hasEnvelopes,
+    canTakeBack,
+    canOpen: tone !== 'start',
     since: budget.spentSinceLastStuff && sinceOf(budget.spentSinceLastStuff, budget, locale),
   }
 }
@@ -51,21 +58,28 @@ function toneOf({ ready }: Budget): CardTone {
   return ready.coming ? 'waiting' : 'start'
 }
 
-function linesFor(tone: CardTone, { ready, format }: Budget, hasEnvelopes: boolean, locale?: string): (string | null)[] {
-  const { coming } = ready
-  const first = coming && shortDate(coming.next, locale)
-  const arrives = coming && (coming.count === 1 ? `${format(coming.amount)} comes in on ${first}` : `${format(coming.amount)} is coming, the first on ${first}`)
+/** "$800.00 comes in on dec 24". null with no income on its way. */
+export function coming({ ready: { coming }, format }: Pick<Budget, 'ready' | 'format'>, locale?: string): string | null {
+  if (!coming) return null
+  const first = shortDate(coming.next, locale)
+  return coming.count === 1 ? `${format(coming.amount)} comes in on ${first}` : `${format(coming.amount)} is coming, the first on ${first}`
+}
+
+function linesFor(tone: CardTone, budget: Budget, { hasEnvelopes, canTakeBack }: { hasEnvelopes: boolean; canTakeBack: boolean }, locale?: string): (string | null)[] {
+  const { ready, format } = budget
+  const arrives = coming(budget, locale)
+  const more = ready.coming && `${format(ready.coming.amount)} more ${ready.coming.count === 1 ? 'on' : 'coming, the first on'} ${shortDate(ready.coming.next, locale)}`
   switch (tone) {
     case 'start':
       return ['add your first income, then split it across your envelopes.']
     case 'waiting':
       return [arrives]
     case 'ready':
-      return [cameIn(ready, format), coming && (coming.count === 1 ? `${format(coming.amount)} more on ${first}` : `${format(coming.amount)} more coming, the first on ${first}`), hasEnvelopes ? null : 'make an envelope below, then stuff it.']
+      return [cameIn(ready, format), more, hasEnvelopes ? null : 'make an envelope below, then stuff it.']
     case 'done':
       return ['all stuffed ✓', arrives]
     case 'over':
-      return [`you've stuffed ${format(toCents(-ready.amount))} more than came in. add income to even it out.`, arrives]
+      return [`you've stuffed ${format(toCents(-ready.amount))} more than came in. add income to even it out${canTakeBack ? ', or take some back from an envelope' : ''}.`, arrives]
   }
 }
 

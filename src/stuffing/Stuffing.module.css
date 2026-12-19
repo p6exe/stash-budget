@@ -47,6 +47,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+button.readyAmount {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  min-block-size: 44px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+}
+
+button.readyAmount:active {
+  background: var(--accent-soft);
+}
+
+.readyAmount svg {
+  flex: none;
+  color: var(--muted);
+}
+
 .card[data-tone='over'] .readyAmount {
   color: var(--danger);
 }
@@ -163,6 +186,62 @@
 
 .latest {
   padding-block-start: 12px;
+}
+
+/* ---- the ready sheet --------------------------------------------------------------- */
+
+.steps {
+  margin: 4px 0 0;
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.steps > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 16px;
+}
+
+.steps > div + div {
+  border-block-start: 1px solid var(--line);
+}
+
+.steps dt {
+  color: var(--muted);
+}
+
+.steps dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps .total :is(dt, dd) {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.steps .total dd {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.steps .total[data-over='true'] dd {
+  color: var(--danger);
+}
+
+.coming {
+  margin: 10px 4px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.entries {
+  margin-block-start: 24px;
 }
 
 /* ---- the stuff sheet --------------------------------------------------------------- */

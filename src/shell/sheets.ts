@@ -12,6 +12,8 @@ export type Sheet =
   | { readonly kind: 'entry'; readonly start: EntryStart }
   /** Split ready to stuff across envelopes, or edit the stuffing `entry`. `at` starts on that envelope's amount. */
   | { readonly kind: 'stuff'; readonly at?: EnvelopeId; readonly entry?: EntryId }
+  /** What makes up ready to stuff, and every entry that touched it. */
+  | { readonly kind: 'ready' }
   | { readonly kind: 'settings' }
   /** Tapping a tile: the envelope's balance, status, settings, stuff, edit and archive. */
   | { readonly kind: 'envelope'; readonly id: EnvelopeId }

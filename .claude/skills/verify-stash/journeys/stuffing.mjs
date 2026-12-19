@@ -283,7 +283,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await stuffTheRest()
   await app.goTo('2027-01-06T10:00:00')
   await page.reload()
-  await until(() => card.getByText(/^you've stuffed \$[\d,.]+ more than came in\. add income to even it out\.$/).isVisible(), 'the card says more was stuffed than came in')
+  await until(() => card.getByText(/^you've stuffed \$[\d,.]+ more than came in\. add income to even it out, or take some back from an envelope\.$/).isVisible(), 'the card says more was stuffed than came in')
   check(!(await button('stuff', card).count()), 'no stuff button below zero')
   await aria('card-over')
   await shot('card-over')

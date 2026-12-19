@@ -84,6 +84,12 @@ export const BackIcon = () => (
   </Icon>
 )
 
+export const ForwardIcon = () => (
+  <Icon size={18}>
+    <path d="M9.5 5.5 16 12l-6.5 6.5" />
+  </Icon>
+)
+
 export const CloseIcon = () => (
   <Icon>
     <path d="M6 6l12 12M18 6 6 18" />

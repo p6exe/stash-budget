@@ -38,7 +38,8 @@ describe('what the card says', () => {
     ['every dollar stuffed', [pay(50000), put(groceries, 50000)], 'done', '$0.00', ['all stuffed ✓'], false],
     ['every dollar moved to an envelope without stuffing', [pay(50000), moveIn(groceries, 50000)], 'done', '$0.00', ['all stuffed ✓'], false],
     ['only spending, before any income', [spend(groceries, 500)], 'start', '$0.00', ['add your first income, then split it across your envelopes.'], false],
-    ['more stuffed than came in', [pay(10000), put(groceries, 20000)], 'over', '−$100.00', ["you've stuffed $100.00 more than came in. add income to even it out."], false],
+    ['more stuffed than came in', [pay(10000), put(groceries, 20000)], 'over', '−$100.00', ["you've stuffed $100.00 more than came in. add income to even it out, or take some back from an envelope."], false],
+    ['more stuffed than came in, and all of it spent', [pay(10000), put(groceries, 20000), spend(groceries, 20000)], 'over', '−$100.00', ["you've stuffed $100.00 more than came in. add income to even it out."], false],
   ] as const)('%s', (_, rows, tone, amount, lines, canStuff) => {
     expect(card(at('2026-12-20', ...rows))).toMatchObject({ tone, amount, lines, canStuff })
   })
