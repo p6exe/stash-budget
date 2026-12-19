@@ -218,6 +218,54 @@ describe('stuffing', () => {
   })
 })
 
+describe('undo', () => {
+  const latest = async () => deriveBudget(await store.load(), TODAY).latest
+  let clock = NOW
+  const tick = () => vi.setSystemTime((clock += 60_000))
+  const stuffNow = async (...pairs: [EnvelopeDraft, number][]) => {
+    tick()
+    const entry = newEntryId()
+    await store.record(TODAY, ...stuffDrafts(entry, into(...pairs), TODAY))
+    return entry
+  }
+
+  it('takes back a whole stuffing, then the income before it, each once however often it runs', async () => {
+    await withEnvelopes()
+    const pay = income(10000)
+    await store.record(TODAY, pay)
+    const entry = await stuffNow([groceries, 6000], [rent, 4000])
+    expect(await latest()).toEqual({ kind: 'stuffing', id: entry, amount: 10000, into: expect.arrayContaining([groceries.id, rent.id]) })
+    await Promise.all([store.undo(entry, TODAY), store.undo(entry, TODAY)])
+    expect(await readyNow()).toBe(10000)
+    expect(await latest()).toEqual({ kind: 'income', id: pay.id, amount: 10000, date: TODAY })
+    await store.undo((await latest())!.id, TODAY)
+    expect((await store.load()).movements).toEqual([])
+    expect(await latest()).toBeNull()
+  })
+
+  it('refuses anything but the latest save', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(10000))
+    const first = await stuffNow([groceries, 1000])
+    const second = await stuffNow([groceries, 2000])
+    expect(await rejection(store.undo(first, TODAY))).toEqual({ reason: 'not-latest' })
+    expect(await readyNow()).toBe(7000)
+    await store.undo(second, TODAY)
+    expect(await readyNow()).toBe(9000)
+  })
+
+  it('refuses a stuffing once an envelope in it was archived, whose money is already back', async () => {
+    await withEnvelopes()
+    await store.record(TODAY, income(10000))
+    const entry = await stuffNow([groceries, 6000], [rent, 4000])
+    tick()
+    await store.archiveEnvelope(groceries.id, TODAY, newMovementId())
+    expect(await latest()).toBeNull()
+    expect(await rejection(store.undo(entry, TODAY))).toEqual({ reason: 'not-latest' })
+    expect(await readyNow()).toBe(6000)
+  })
+})
+
 describe('remove', () => {
   it('deletes a movement and its undo puts back the identical row', async () => {
     await withEnvelopes()

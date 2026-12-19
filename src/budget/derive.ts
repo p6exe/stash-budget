@@ -2,14 +2,16 @@
 // no storage, no React. The whole ledger is in memory (a decade of use is ~20k small rows) and
 // every balance is a sum over history, so one pass over it beats per-question queries.
 import { divideUp, formatMoney, fraction, positivePart, sum, toCents, ZERO, type Cents } from './money.ts'
-import { addDays, addMonths, dateIn, daysOf, monthOf, monthsBetween, type LocalDate, type MonthKey } from './dates.ts'
+import { addDays, addMonths, dateIn, daysOf, localDateOf, monthOf, monthsBetween, type LocalDate, type MonthKey } from './dates.ts'
 import {
   ENVELOPE_KINDS,
   READY,
+  entryOf,
   firstBillMonth,
   flowOf,
   isEnvelopeId,
   rolloverInto,
+  type EntryId,
   type Envelope,
   type EnvelopeId,
   type EnvelopeKind,
@@ -18,6 +20,7 @@ import {
   type Rejection,
   type SavingsEnvelope,
   type Settings,
+  type Stuff,
   type VariableEnvelope,
 } from './model.ts'
 
@@ -36,6 +39,8 @@ export type Budget = {
   /** formatMoney in the budget's currency. */
   format(c: Cents): string
   readonly ready: ReadyToStuff
+  /** The save undo takes back: the newest one in the ledger, if it was made today and is an income or a stuffing. */
+  readonly latest: LatestEntry | null
   /** null until the first stuff. */
   readonly spentSinceLastStuff: SpentSinceStuff | null
   /** One group per kind, in ENVELOPE_KINDS order, archived envelopes left out. */
@@ -62,12 +67,18 @@ export type ReadyToStuff = {
    * the past changes under it: the phone's date moves, or a backup is restored.
    */
   readonly amount: Cents
+  /** Income dated after today, so money saved for later is never invisible. `next` is the earliest day. */
+  readonly coming: { readonly amount: Cents; readonly count: number; readonly next: LocalDate } | null
   readonly depositsThisMonth: number
   readonly incomeThisMonth: Cents
   readonly stuffedThisMonth: Cents
   /** Moves back to ready plus leftovers returned on the 1st (rollover off). */
   readonly returnedThisMonth: Cents
 }
+
+export type LatestEntry =
+  | { readonly kind: 'income'; readonly id: EntryId; readonly amount: Cents; readonly date: LocalDate }
+  | { readonly kind: 'stuffing'; readonly id: EntryId; readonly amount: Cents; readonly into: readonly EnvelopeId[] }
 
 export type SpentSinceStuff = {
   /** Date of the latest stuff. */
@@ -352,11 +363,13 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     format: (c) => formatMoney(c, settings.currency),
     ready: {
       amount: now.ready,
+      coming: comingIncome(scheduled),
       depositsThisMonth: nowTotals?.deposits ?? 0,
       incomeThisMonth: toCents(nowTotals?.income ?? 0),
       stuffedThisMonth: toCents(nowTotals?.readyOut ?? 0),
       returnedThisMonth: toCents((nowTotals ? nowTotals.readyIn - nowTotals.income : 0) + now.returned),
     },
+    latest: latestEntry(ledger, today),
     spentSinceLastStuff,
     groups,
     archived,
@@ -366,6 +379,24 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     month,
     spendFreeStreak,
   }
+}
+
+/** `scheduled` is in date order. */
+function comingIncome(scheduled: readonly Movement[]): ReadyToStuff['coming'] {
+  const income = scheduled.filter((m) => m.kind === 'income')
+  if (income.length === 0) return null
+  return { amount: sum(income.map((m) => m.amount)), count: income.length, next: income[0].date }
+}
+
+/** Newest by when it was saved, not by its date, so a backdated or scheduled income counts as just saved. */
+function latestEntry(ledger: readonly Movement[], today: LocalDate): LatestEntry | null {
+  const newest = ledger.reduce<Movement | null>((best, m) => (best && best.recordedAt > m.recordedAt ? best : m), null)
+  if (!newest || localDateOf(new Date(newest.recordedAt)) !== today) return null
+  const id = entryOf(newest.id)
+  if (newest.kind === 'income') return { kind: 'income', id, amount: newest.amount, date: newest.date }
+  if (newest.kind !== 'stuff') return null
+  const rows = ledger.filter((m) => m.kind === 'stuff' && entryOf(m.id) === id)
+  return { kind: 'stuffing', id, amount: sum(rows.map((m) => m.amount)), into: rows.map((m) => (m as Stuff).to) }
 }
 
 function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): EnvelopeView {

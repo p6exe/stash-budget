@@ -23,6 +23,8 @@ export function rejectionMessage(rejection: Rejection, budget: Pick<Budget, 'for
       return rejection.ready > 0
         ? `only ${budget.format(rejection.ready)} is ready to stuff now. it may have changed in another tab`
         : 'nothing is ready to stuff now. it may have changed in another tab'
+    case 'not-latest':
+      return "something newer was saved, so this one can't be undone any more"
     case 'same-pot':
     case 'future-date':
     case 'duplicate-id':

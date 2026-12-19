@@ -379,6 +379,39 @@ describe('savings pace', () => {
   })
 })
 
+describe('income on its way and the latest save', () => {
+  const at = (hour: number, day = 11) => new Date(2026, 11, day, hour).getTime() as Timestamp
+  const row = (m: Fields, id: string, recordedAt: Timestamp) => ({ ...m, id: id as MovementId, recordedAt, note: '' }) as Movement
+  const income = (id: string, date: string, amount: number, recordedAt: Timestamp) => row({ kind: 'income', date: d(date), amount: $(amount) }, id, recordedAt)
+  const budget = (...movements: Movement[]) => deriveBudget({ settings: DEFAULT_SETTINGS, envelopes: ALL, movements }, d('2026-12-11'))
+
+  it('sums scheduled income and names the earliest day, and counts none of it as ready', () => {
+    const b = book().income('2026-12-24', 80000).income('2026-12-18', 500).expense('2026-12-12', groceries, 100).at('2026-12-11')
+    expect(b.ready.coming).toEqual({ amount: 80500, count: 2, next: '2026-12-18' })
+    expect(b.ready.amount).toBe(0)
+    expect(book().income('2026-12-24', 80000).at('2026-12-24').ready.coming).toBeNull()
+  })
+
+  it.each([
+    ['today', '2026-12-11'],
+    ['backdated', '2026-12-02'],
+    ['scheduled', '2026-12-24'],
+  ])('the latest save is the last one written, even %s', (_, date) => {
+    expect(budget(income('old', '2026-12-11', 100, at(9)), income('new', date, 200, at(10))).latest).toEqual({ kind: 'income', id: 'new', amount: 200, date })
+  })
+
+  it('gathers every row of one stuffing and leaves out others', () => {
+    const stuff = (id: string, e: Envelope, amount: number, when: Timestamp) => row({ kind: 'stuff', date: d('2026-12-11'), to: e.id, amount: $(amount) }, id, when)
+    const b = budget(income('pay', '2026-12-11', 10000, at(8)), stuff('a/groceries', groceries, 100, at(9)), stuff('b/groceries', groceries, 200, at(10)), stuff('b/rent', rent, 300, at(10)))
+    expect(b.latest).toEqual({ kind: 'stuffing', id: 'b', amount: 500, into: ['groceries', 'rent'] })
+  })
+
+  it('is null for a save made yesterday, or when the newest movement is not an income or a stuffing', () => {
+    expect(budget(income('pay', '2026-12-11', 100, at(23, 10))).latest).toBeNull()
+    expect(budget(income('pay', '2026-12-11', 100, at(9)), row({ kind: 'move', date: d('2026-12-11'), from: groceries.id, to: READY, amount: $(50) }, 'back', at(10))).latest).toBeNull()
+  })
+})
+
 describe('what an envelope still needs', () => {
   const needed = (b: Budget, e: Envelope) => b.envelope(e.id)!.needed
   const room = (b: Budget, e: Envelope) => b.envelope(e.id)!.room

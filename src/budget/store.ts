@@ -12,8 +12,10 @@ import {
   READY,
   checkEnvelope,
   checkMovement,
+  entryOf,
   payId,
   withRollover,
+  type EntryId,
   type Envelope,
   type EnvelopeDraft,
   type EnvelopeId,
@@ -116,6 +118,20 @@ export function createStore(stash: StashDb) {
           if (left < 0 && left < readyIn(before)) throw new RecordError({ reason: 'not-enough-ready', ready: positivePart(toCents(left + asked)), asked })
         }
         await stash.movements.bulkPut(rows)
+      }),
+
+    /**
+     * Take back one save, all or nothing: every row of `entry`. Already gone is fine, so a double
+     * tap undoes it once. Refused unless it is still budget.latest in the rows read here, because
+     * another tab may have saved something since.
+     */
+    undo: (entry: EntryId, today: LocalDate) =>
+      write(async () => {
+        const snapshot = await read()
+        const ids = snapshot.movements.filter((m) => entryOf(m.id) === entry).map((m) => m.id)
+        if (ids.length === 0) return
+        if (deriveBudget(snapshot, today).latest?.id !== entry) throw new RecordError({ reason: 'not-latest' })
+        await stash.movements.bulkDelete(ids)
       }),
 
     /** Delete one movement. Resolves to its undo, which puts back the identical row. */

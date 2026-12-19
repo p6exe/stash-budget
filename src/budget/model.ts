@@ -13,11 +13,11 @@ declare const entryIdBrand: unique symbol
 export type EnvelopeId = string & { readonly [envelopeIdBrand]: true }
 export type MovementId = string & { readonly [movementIdBrand]: true }
 /**
- * One save: an income, or every row one stuffing wrote. Read back from a movement's id
- * (entryOf), so nothing extra is stored and the schema stays at version 2.
+ * One save: an income, or every row one stuffing wrote. It is what undo takes back. entryOf reads
+ * it from a movement's id, so nothing extra is stored and the schema stays at version 2.
  */
 export type EntryId = string & { readonly [entryIdBrand]: true }
-/** Epoch milliseconds. Only orders movements recorded on the same day. */
+/** Epoch milliseconds. Orders movements recorded on the same day, and says which save is the latest. */
 export type Timestamp = number & { readonly [timestampBrand]: true }
 
 // crypto.randomUUID only exists in secure contexts, and `npm run dev -- --host` opened on a
@@ -208,6 +208,8 @@ export type Rejection =
   | { readonly reason: 'duplicate-id'; readonly id: MovementId }
   /** Stuffing never takes more than is ready. `ready` is what there was for this save, `asked` what it wanted. */
   | { readonly reason: 'not-enough-ready'; readonly ready: Cents; readonly asked: Cents }
+  /** Undo takes back only the latest save: a newer one may rest on it. */
+  | { readonly reason: 'not-latest' }
   | { readonly reason: 'blank-name' }
   | { readonly reason: 'kind-change' }
   | { readonly reason: 'not-a-bill'; readonly id: EnvelopeId }
