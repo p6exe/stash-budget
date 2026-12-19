@@ -71,10 +71,16 @@ export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
     setSaid(fillWords(filled.report, budget))
     setTyping(null)
   }
+  // The button goes away with the amounts, so focus moves on as it does for done.
   const clear = () => {
     setDraft(EMPTY_DRAFT)
     setSaid('')
-    setTyping(null)
+    done()
+  }
+  // A shortcut goes away once it is used. Focus first: it selects the amount, and typing goes on from it.
+  const pick = (id: EnvelopeId, cents: Cents) => {
+    document.getElementById(fieldId(id))?.focus()
+    type(id)({ cents, selected: false })
   }
   const submit = async () => {
     if (plan.save.state !== 'fits') return
@@ -101,7 +107,7 @@ export function StuffSheet({ sheet, close }: SheetProps<'stuff'>) {
       dock={
         active ? (
           <>
-            <Shortcuts row={active} onPick={(cents) => type(active.view.envelope.id)({ cents, selected: false })} onDone={done} />
+            <Shortcuts row={active} onPick={(cents) => pick(active.view.envelope.id, cents)} onDone={done} />
             <Keypad key={activeId} label={`${active.view.envelope.name} amount`} pad={padOf(active)} onPad={type(active.view.envelope.id)} />
           </>
         ) : (
