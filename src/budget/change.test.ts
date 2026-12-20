@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tryChange } from './change.ts'
-import { addDays, addMonths, type LocalDate, type MonthKey } from './dates.ts'
+import { addDays, addMonths, monthOf, type LocalDate, type MonthKey } from './dates.ts'
 import { StashDb } from './db.ts'
 import { deriveBudget, type Budget, type FixedView, type Snapshot } from './derive.ts'
 import {
@@ -254,6 +254,12 @@ describe('property: random histories through the real store', () => {
         for (const e of end.envelopes) if (e.archived) expect(now.balance(e.id), where).toBe(0)
         const { carriedIn, sweptThisMonth, incomeThisMonth, stuffedThisMonth, returnedThisMonth, amount } = now.ready
         expect(carriedIn + sweptThisMonth + incomeThisMonth - stuffedThisMonth + returnedThisMonth, where).toBe(amount)
+        for (const back of [0, -1, -2]) {
+          const month = now.month(addMonths(now.thisMonth, back))
+          expect(month.spending.reduce((total, s) => total + s.amount, 0), where).toBe(month.moneyOut)
+          expect(month.days.flatMap((d) => d.entries).length, where).toBe(now.history().days.concat({ date: today, entries: now.history().scheduled }).flatMap((d) => d.entries).filter((e) => monthOf(e.date) === month.month).length)
+          for (const bill of month.upcoming) if (bill.kind === 'bill') expect((now.envelope(bill.envelope.id) as FixedView).payable, where).toContainEqual({ month: bill.month, due: bill.date, owed: bill.amount })
+        }
         for (const e of now.history().days.flatMap((day) => day.entries)) for (const m of e.rows) expect(Object.values(flowOf(m)).some((p) => p === READY || isEnvelopeId(p)), where).toBe(true)
       }
       await stash.delete()

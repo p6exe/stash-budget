@@ -289,6 +289,87 @@ describe('month totals', () => {
   })
 })
 
+describe('the months there are to look at', () => {
+  const range = (b: Budget) => [b.monthRange.first, b.monthRange.last]
+  const none: Envelope[] = []
+
+  it('is this month and a year ahead when there is nothing yet', () => {
+    expect(range(book(none).at('2026-12-20'))).toEqual(['2026-12', '2027-12'])
+  })
+
+  it('goes back to whichever came first, an envelope or a movement', () => {
+    expect(range(book([phone]).at('2027-03-20'))).toEqual(['2026-12', '2028-03'])
+    expect(range(book([phone]).income('2026-10-31', 100).at('2027-03-20'))).toEqual(['2026-10', '2028-03'])
+  })
+
+  it('goes on to a scheduled entry further than a year ahead', () => {
+    expect(range(book(none).income('2028-02-01', 100).at('2026-12-20'))).toEqual(['2026-12', '2028-02'])
+  })
+})
+
+describe('what a month spent', () => {
+  const ledger = () =>
+    book()
+      .income('2026-11-10', 100000)
+      .expense('2026-11-10', groceries, 3000)
+      .expense('2026-11-20', rent, 5000)
+      .expense('2026-11-21', groceries, 7000)
+      .expense('2026-12-01', groceries, 1000)
+      .expense('2026-12-02', fun, 4000)
+      .expense('2026-12-03', groceries, 2000)
+      .expense('2026-12-28', fund, 9000)
+
+  it('is split by envelope, the most first, and adds up to money out', () => {
+    const dec = ledger().at('2026-12-20').month(mk('2026-12'))
+    expect(dec.spending.map((s) => [s.envelope.name, s.amount])).toEqual([['fun money', 4000], ['groceries', 3000]])
+    expect(dec.moneyOut).toBe(7000)
+    expect(ledger().at('2026-12-20').month(mk('2027-01')).spending).toEqual([])
+  })
+
+  it('counts an archived envelope', () => {
+    const old: Envelope = { ...fun, archived: true }
+    expect(book([old]).expense('2026-12-02', old, 4000).at('2026-12-20').month(mk('2026-12')).spending).toEqual([{ envelope: old, amount: 4000 }])
+  })
+
+  it.each([
+    ['this month, up to the same day of last month', '2026-12-20', '2026-12', { month: '2026-11', spent: 8000, until: '2026-11-20' }],
+    ['a finished month, whole', '2027-01-05', '2026-12', { month: '2026-11', spent: 15000, until: null }],
+    ['nothing spent last month by then', '2027-02-01', '2027-02', { month: '2027-01', spent: 0, until: '2027-01-01' }],
+    ['the month the budget started in', '2026-12-20', '2026-11', null],
+    ['this month, when the budget started later last month', '2026-12-09', '2026-12', null],
+    ['the day the budget started, a month on', '2026-12-10', '2026-12', { month: '2026-11', spent: 3000, until: '2026-11-10' }],
+    ['a month to come', '2026-12-20', '2027-01', null],
+  ])('is held against the month before: %s', (_, today, month, expected) => {
+    expect(ledger().at(today).month(mk(month)).monthBefore).toEqual(expected)
+  })
+
+  it.each([
+    ['2027-03-31', '2027-02-28'],
+    ['2028-03-31', '2028-02-29'],
+    ['2028-02-29', '2028-01-29'],
+  ])('on %s it is all of a shorter month, to %s', (today, until) => {
+    const b = book().income('2027-01-01', 100).expense(until, groceries, 700).at(today)
+    expect(b.month(b.thisMonth).monthBefore).toMatchObject({ spent: 700, until })
+  })
+})
+
+describe('a day of the month', () => {
+  const day = (b: Budget, date: string) => b.month(mk(date.slice(0, 7))).days.find((x) => x.date === date)!
+
+  it('has its entries, the last saved first, a stuffing once, and its unpaid bills', () => {
+    const b = book([groceries, phone]).income('2026-12-18', 5000).expense('2026-12-18', groceries, 300).expense('2026-12-24', groceries, 400).at('2026-12-20')
+    expect(day(b, '2026-12-18')).toMatchObject({ entries: [{ kind: 'expense', amount: 300 }, { kind: 'income' }], bills: [{ envelope: { name: 'phone bill' }, amount: 1250, overdue: true, leaves: -1250 }] })
+    expect(day(b, '2026-12-24')).toMatchObject({ entries: [{ amount: 400 }], bills: [] })
+    expect(day(b, '2026-12-19')).toMatchObject({ entries: [], bills: [] })
+  })
+
+  it('has every day of a leap february, with a bill for the 31st on the 29th', () => {
+    const feb = book([rent]).at('2027-12-20').month(mk('2028-02'))
+    expect(feb.days).toHaveLength(29)
+    expect(feb.upcoming).toEqual([expect.objectContaining({ kind: 'bill', date: '2028-02-29', amount: 70142, overdue: false, leaves: null })])
+  })
+})
+
 describe('fixed envelopes and upcoming', () => {
   it('clamps the due day to the month and knows when the bill is funded and paid', () => {
     const ledger = book([{ ...rent, createdOn: d('2027-02-01') }]).income('2027-02-01', 100000).stuff('2027-02-01', rent, 70142)
@@ -355,6 +436,35 @@ describe('fixed envelopes and upcoming', () => {
     expect(b.month(mk('2026-12')).upcoming).toEqual([expect.objectContaining({ kind: 'bill', date: '2026-12-31', amount: 142 })])
     expect(b.month(mk('2027-01')).upcoming.map((item) => item.kind === 'bill' && item.amount)).toEqual([1250, 70142])
     expect(b.month(mk('2026-11')).upcoming).toEqual([])
+  })
+})
+
+describe("a month's upcoming bills", () => {
+  const bills = (b: Budget, month: string) => b.month(mk(month)).upcoming.map((item) => item.kind === 'bill' && [item.envelope.name, item.date, item.amount, item.overdue, item.leaves])
+
+  it('can be paid this month, for what is not scheduled yet, and say what that leaves', () => {
+    const ledger = book([rent]).income('2026-12-01', 100000).stuff('2026-12-01', rent, 70000).expense('2026-12-31', rent, 20000)
+    const { upcoming } = ledger.at('2026-12-20').month(mk('2026-12'))
+    expect(upcoming).toMatchObject([{ kind: 'bill', amount: 50142, overdue: false, leaves: 19858 }, { kind: 'scheduled', date: '2026-12-31', entry: { amount: 20000 } }])
+    expect(bills(ledger.expense('2026-12-30', rent, 50142).at('2026-12-20'), '2026-12')).toEqual([false, false])
+  })
+
+  it('cannot be paid before their month comes, and are less what is scheduled for them', () => {
+    const ledger = book([rent]).expense('2027-01-31', rent, 142)
+    expect(ledger.at('2026-12-20').month(mk('2027-01')).upcoming).toMatchObject([{ kind: 'bill', date: '2027-01-31', amount: 70000, leaves: null }, { kind: 'scheduled' }])
+    expect(bills(ledger.at('2026-12-20'), '2027-02')).toEqual([['rent', '2027-02-28', 70142, false, null]])
+  })
+
+  it("are last month's missed ones, on their due day, and nothing older", () => {
+    const b = book([rent, phone]).income('2026-12-01', 200000).expense('2026-12-31', rent, 70000).expense('2027-01-18', phone, 1250).at('2027-01-20')
+    expect(bills(b, '2026-12')).toEqual([['phone bill', '2026-12-18', 1250, true, -2500], ['rent', '2026-12-31', 142, true, -70142]])
+    expect(b.month(mk('2026-12')).days[17].bills).toHaveLength(1)
+    expect(bills(b, '2027-01')).toEqual([['rent', '2027-01-31', 70142, false, -140142]])
+    expect(bills(book([rent, phone]).at('2027-02-20'), '2026-12')).toEqual([])
+  })
+
+  it('leave out one that was skipped', () => {
+    expect(bills(book([{ ...phone, skippedBills: [mk('2026-12')] }]).at('2027-01-05'), '2026-12')).toEqual([])
   })
 })
 

@@ -2,7 +2,7 @@
 // no storage, no React. The whole ledger is in memory (a decade of use is ~20k small rows) and
 // every balance is a sum over history, so one pass over it beats per-question queries.
 import { divideUp, formatMoney, fraction, positivePart, sum, toCents, ZERO, type Cents } from './money.ts'
-import { addDays, addMonths, dateIn, daysOf, localDateOf, monthOf, monthsBetween, type LocalDate, type MonthKey } from './dates.ts'
+import { addDays, addMonths, addMonthsToDate, dateIn, daysOf, localDateOf, monthOf, monthsBetween, type LocalDate, type MonthKey } from './dates.ts'
 import {
   ENVELOPE_KINDS,
   READY,
@@ -74,6 +74,8 @@ export type Budget = {
   /** An envelope's numbers for any month: past, current (as of today) or future (projected carry). */
   envelopeMonth(id: EnvelopeId, month: MonthKey): EnvelopeMonth | undefined
   month(month: MonthKey): MonthView
+  /** The months there is anything to see in: back to the first movement or envelope, and a year ahead or to the last scheduled entry. */
+  readonly monthRange: { readonly first: MonthKey; readonly last: MonthKey }
   /** Spend-free days in a row, ending yesterday. */
   readonly spendFreeStreak: number
 }
@@ -204,8 +206,25 @@ export type MonthView = {
   readonly moneyIn: Cents
   /** Expenses dated in the month, up to today. */
   readonly moneyOut: Cents
-  /** Unpaid bills (overdue ones included) and scheduled movements in the month, by date. Empty for past months. */
+  /** moneyOut by envelope, the most first, archived ones too. The amounts add up to it. */
+  readonly spending: readonly EnvelopeSpending[]
+  /** null for a month to come, and when the budget had not started by the day it would be compared to. */
+  readonly monthBefore: MonthBefore | null
+  /**
+   * Unpaid bills, overdue ones included, and scheduled entries, by date. Of the months gone by only
+   * last month can have any: its missed bills.
+   */
   readonly upcoming: readonly UpcomingItem[]
+}
+
+export type EnvelopeSpending = { readonly envelope: Envelope; readonly amount: Cents }
+
+/** What the month before spent, to hold moneyOut against. */
+export type MonthBefore = {
+  readonly month: MonthKey
+  readonly spent: Cents
+  /** This month is compared so far, so `spent` stops at the same day, or at the end of a shorter month. null: all of it. */
+  readonly until: LocalDate | null
 }
 
 /**
@@ -213,11 +232,27 @@ export type MonthView = {
  * (bills and savings don't count). spent: it had one. open: today or later, nothing spent yet.
  */
 export type DayState = 'before-start' | 'spend-free' | 'spent' | 'open'
-export type DayView = { readonly date: LocalDate; readonly state: DayState }
+export type DayView = {
+  readonly date: LocalDate
+  readonly state: DayState
+  /** Bills still unpaid that are due on it. */
+  readonly bills: readonly BillItem[]
+  /** Every entry dated on it, the last one saved first. After today they are scheduled. */
+  readonly entries: readonly Entry[]
+}
 
-export type UpcomingItem =
-  | { readonly kind: 'scheduled'; readonly date: LocalDate; readonly movement: Movement }
-  | { readonly kind: 'bill'; readonly date: LocalDate; readonly envelope: FixedEnvelope; readonly amount: Cents; readonly overdue: boolean }
+export type BillItem = {
+  readonly kind: 'bill'
+  readonly date: LocalDate
+  readonly month: MonthKey
+  readonly envelope: FixedEnvelope
+  /** What it still lacks, less what is already scheduled for it. */
+  readonly amount: Cents
+  readonly overdue: boolean
+  /** What paying it today would leave in the envelope. null when its month hasn't come, so it can't be paid yet. */
+  readonly leaves: Cents | null
+}
+export type UpcomingItem = BillItem | { readonly kind: 'scheduled'; readonly date: LocalDate; readonly entry: Entry }
 
 type Flows = { added: number; taken: number; stuffed: number; spent: number }
 type MonthTotals = { readyIn: number; readyOut: number; income: number; deposits: number; refunds: number; expenses: number }
@@ -380,34 +415,55 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
   let spendFreeStreak = 0
   for (let day = addDays(today, -1); dayState(day) === 'spend-free'; day = addDays(day, -1)) spendFreeStreak++
 
+  const billsIn = (m: MonthKey): BillItem[] =>
+    active.flatMap((e) => {
+      if (e.kind !== 'fixed') return []
+      const { payable, balance } = views.get(e.id) as FixedView
+      const bill = m > thisMonth ? comingBill(e, m, scheduledFrom(e.id, m)) : payable.find((b) => b.month === m)
+      if (!bill) return []
+      return [{ kind: 'bill', date: bill.due, month: m, envelope: e, amount: bill.owed, overdue: bill.due < today, leaves: m > thisMonth ? null : toCents(balance - bill.owed) }]
+    })
+
+  let byDay: Map<LocalDate, Entry[]> | null = null
+  const entriesOn = (date: LocalDate): readonly Entry[] => {
+    if (!byDay) {
+      byDay = new Map()
+      for (const entry of entries().toReversed()) byDay.set(entry.date, [...(byDay.get(entry.date) ?? []), entry])
+    }
+    return byDay.get(date) ?? []
+  }
+
+  const monthBefore = (m: MonthKey): MonthBefore | null => {
+    if (m > thisMonth) return null
+    const before = addMonths(m, -1)
+    const until = m === thisMonth ? addMonthsToDate(today, -1) : null
+    if (!firstPosted || (until ?? dateIn(before, 31)) < firstPosted) return null
+    const spent = posted.filter((p) => p.kind === 'expense' && monthOf(p.date) === before && (until === null || p.date <= until)).map((p) => p.amount)
+    return { month: before, spent: sum(spent), until }
+  }
+
   const months = new Map<MonthKey, MonthView>()
   const month = (m: MonthKey): MonthView => {
     let view = months.get(m)
     if (view) return view
-    const days = daysOf(m).map((date) => ({ date, state: dayState(date) }))
-    const totals = buckets.get(m)?.totals
+    const bills = billsIn(m)
+    const days = daysOf(m).map((date) => ({ date, state: dayState(date), bills: bills.filter((b) => b.date === date), entries: entriesOn(date) }))
+    const coming = days.filter((d) => d.date > today).flatMap((d) => d.entries)
+    const bucket = buckets.get(m)
     view = {
       month: m,
       days,
       spendFreeDays: days.filter((d) => d.state === 'spend-free').map((d) => d.date),
-      moneyIn: toCents((totals?.income ?? 0) + (totals?.refunds ?? 0)),
-      moneyOut: toCents(totals?.expenses ?? 0),
-      upcoming: m < thisMonth ? [] : upcomingIn(m),
+      moneyIn: toCents((bucket?.totals.income ?? 0) + (bucket?.totals.refunds ?? 0)),
+      moneyOut: toCents(bucket?.totals.expenses ?? 0),
+      spending: Array.from(bucket?.envelopes ?? [], ([id, flows]) => ({ envelope: byId.get(id)!, amount: toCents(flows.spent) }))
+        .filter((s) => s.amount > 0)
+        .sort((a, b) => b.amount - a.amount || a.envelope.name.localeCompare(b.envelope.name)),
+      monthBefore: monthBefore(m),
+      upcoming: [...bills, ...coming.map((entry) => ({ kind: 'scheduled' as const, date: entry.date, entry }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
     }
     months.set(m, view)
     return view
-  }
-
-  const upcomingIn = (m: MonthKey): UpcomingItem[] => {
-    const items: UpcomingItem[] = scheduled.filter((s) => monthOf(s.date) === m).map((movement) => ({ kind: 'scheduled', date: movement.date, movement }))
-    for (const e of active) {
-      if (e.kind !== 'fixed' || m < firstBillMonth(e)) continue
-      const due = dateIn(m, e.dueDay)
-      const owed = m === thisMonth ? (views.get(e.id) as FixedView).owed : e.bill
-      const amount = positivePart(toCents(owed - sum(scheduledFrom(e.id, m).map((s) => s.amount))))
-      if (amount > 0) items.push({ kind: 'bill', date: due, envelope: e, amount, overdue: due < today })
-    }
-    return items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   }
 
   return {
@@ -442,6 +498,10 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     envelope: (id) => views.get(id),
     envelopeMonth,
     month,
+    monthRange: {
+      first: [thisMonth, ...ledger.slice(0, 1).map((m) => monthOf(m.date)), ...envelopes.map((e) => monthOf(e.createdOn))].reduce((a, b) => (b < a ? b : a)),
+      last: [addMonths(thisMonth, 12), ...ledger.slice(-1).map((m) => monthOf(m.date))].reduce((a, b) => (b > a ? b : a)),
+    },
     spendFreeStreak,
   }
 }
@@ -469,6 +529,12 @@ function lastBill(envelope: FixedEnvelope, spentLastMonth: Cents, today: LocalDa
   const owed = positivePart(toCents(envelope.bill - spentLastMonth))
   if (envelope.archived || month < firstBillMonth(envelope) || owed === 0) return null
   return { month, due: dateIn(month, envelope.dueDay), owed }
+}
+
+/** A later month's bill, less what is already scheduled for it. null when that covers it, or before the first one. */
+function comingBill(envelope: FixedEnvelope, month: MonthKey, scheduled: readonly Movement[]): OwedBill | null {
+  const owed = positivePart(toCents(envelope.bill - sum(scheduled.map((s) => s.amount))))
+  return month < firstBillMonth(envelope) || owed === 0 ? null : { month, due: dateIn(month, envelope.dueDay), owed }
 }
 
 function viewOf(envelope: Envelope, m: EnvelopeMonth, spentLastMonth: Cents, coming: readonly Movement[], today: LocalDate): EnvelopeView {
