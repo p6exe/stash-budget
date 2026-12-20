@@ -54,6 +54,12 @@ function Planner({ sheet, back, reload }: SheetProps<'stuff'> & { reload: () => 
   /** The row being typed into: the keypad shows while there is one. `selected` is its Pad's. */
   const [typing, setTyping] = useState<{ readonly id: EnvelopeId; readonly selected: boolean } | null>(sheet.at ? { id: sheet.at, selected: true } : null)
   const [said, setSaid] = useState('')
+  // Open past midnight on the 31st, the amounts stay but "every target is covered" was about december.
+  const [month, setMonth] = useState(budget.thisMonth)
+  if (month !== budget.thisMonth) {
+    setMonth(budget.thisMonth)
+    setSaid('')
+  }
   const startField = useRef<HTMLInputElement>(null)
 
   const plan = planStuffing(budget, draft, already)
