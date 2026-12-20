@@ -194,7 +194,9 @@ export default async function ({ page, url, shot, aria, check, until }) {
   await cardSays('spent $5.00 from groceries, dated dec 18')
   await app.addsUp('$209.48')
 
-  // Stand in for the iPhone's insets: the button stays clear of the home bar.
+  // Opened from the Home Screen an iPhone 15 is 852px tall with insets. 664px is Safari, which has none.
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.reload() // WebKit here keeps the old 100dvh until the page loads again
   await page.addStyleTag({ content: ':root{--safe-top:59px;--safe-bottom:34px}' })
   await plus.click()
   const box = await main().boundingBox()
@@ -202,5 +204,7 @@ export default async function ({ page, url, shot, aria, check, until }) {
   const pad = await top.getByRole('group', { name: /keypad/ }).boundingBox()
   const field = await pot('envelope').boundingBox()
   check(field.y + field.height < pad.y, 'and the envelope is clear of the keypad')
+  const note = await top.getByRole('textbox', { name: 'note' }).boundingBox()
+  check(note.y + note.height < pad.y, 'and so are the date and note')
   await shot('insets')
 }
