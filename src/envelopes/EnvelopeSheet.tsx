@@ -117,6 +117,11 @@ function MoneyActions({ view, budget, billing }: { view: EnvelopeView; budget: B
         </button>
       )}
       {view.kind === 'fixed' && <BillActions view={view} offer={offer} isMain={main === 'pay'} billing={billing} />}
+      {main === 'new-date' && (
+        <button type="button" id="envelope-new-date" className={controls.primary} aria-haspopup="dialog" onClick={() => open({ kind: 'envelope-form', start: { mode: 'edit', id } })}>
+          set a new date
+        </button>
+      )}
       <div className={styles.trio}>
         <button type="button" aria-haspopup="dialog" {...start('expense', { mode: 'new', kind: 'expense', from: id })}>
           expense
@@ -184,7 +189,7 @@ function SettingRows({ view }: { view: EnvelopeView }) {
         <>
           <Row label="goal" value={format(view.envelope.goal)} />
           <Row label="by" value={shortDate(view.envelope.goalDate, undefined, { year: true })} />
-          <Row label="pace" value={view.reached ? 'goal reached' : `${format(view.perMonth)} a month`} />
+          {view.pace !== 'reached' && view.pace !== 'passed' && <Row label="pace" value={`${format(view.perMonth)} a month`} />}
         </>
       )
   }

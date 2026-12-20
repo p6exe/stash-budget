@@ -42,6 +42,20 @@ function press(budget: Budget, start: Draft, ...fills: Fill[]) {
   return { amounts: amounts(draft), left: left(budget, draft), said }
 }
 
+describe('a goal past its date', () => {
+  const late = { ...fund, goal: $(100000), goalDate: d('2026-12-01') }
+  const b = at('2026-12-20', [groceries, late], pay(200000), put(late, 40000))
+
+  it('gets nothing from fill to targets, and is not said to be short', () => {
+    expect(press(b, EMPTY_DRAFT, 'targets')).toMatchObject({ amounts: { groceries: 30000 }, said: 'every target is covered.' })
+  })
+
+  it('still takes a share of split evenly up to the goal, and what is typed', () => {
+    expect(press(b, EMPTY_DRAFT, 'split')).toMatchObject({ amounts: { groceries: 100000, 'emergency fund': 60000 }, said: 'split evenly. goals stop at the goal.' })
+    expect(planStuffing(b, typed([late, 6000])).save).toMatchObject({ state: 'fits' })
+  })
+})
+
 describe('the plan', () => {
   it('adds up rows, groups and what is left, and hands over amounts only while they fit', () => {
     const b = at('2026-12-20', ALL, pay(50000))
@@ -201,6 +215,12 @@ describe('a row says where it stands', () => {
     expect([words(rent, 0, unpaid), words(rent, 70142, unpaid)]).toEqual(['dec unpaid · needs $701.42', 'dec unpaid · covered'])
     const paid = at('2027-01-02', [rent], pay(300000), put(rent, 140284), { kind: 'expense', date: d('2027-01-02'), from: rent.id, amount: $(70142) })
     expect(words(rent, 0, paid)).toBe('dec unpaid · covered')
+  })
+
+  it('says how far a goal past its date is from it, as the amount grows', () => {
+    const late = { ...fund, goal: $(100000), goalDate: d('2026-12-01') }
+    const passed = at('2026-12-20', [late], pay(200000), put(late, 40000))
+    expect([0, 10000, 60000, 70000].map((cents) => words(late, cents, passed))).toEqual(['date passed · $600.00 short of the goal', 'date passed · $500.00 short of the goal', 'date passed · reaches the goal', 'date passed · reaches the goal'])
   })
 
   it('says paid and goal reached', () => {

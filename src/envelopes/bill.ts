@@ -42,11 +42,15 @@ export function skippedWords({ month }: OwedBill, locale?: string): string {
   return `${monthName(month, locale)}'s bill isn't counted as owed.`
 }
 
-export type MoneyAction = 'cover' | 'pay' | 'stuff' | 'expense'
+export type MoneyAction = 'cover' | 'pay' | 'new-date' | 'stuff' | 'expense'
 
-/** The one accent button: what the envelope needs most. A bill that can't be covered yet wants money before it wants paying. */
+/**
+ * The one accent button: what the envelope needs most. A bill that can't be covered yet wants money
+ * before it wants paying. A goal whose date has passed wants a new date before it wants money.
+ */
 export function mainAction(view: EnvelopeView, offer: PayOffer | null, canStuff: boolean): MoneyAction {
   if (view.balance < 0) return 'cover'
+  if (view.kind === 'savings' && view.pace === 'passed') return 'new-date'
   const isOverdue = view.kind === 'fixed' && view.billStatus === 'overdue'
   if (offer && (offer.late || isOverdue || !offer.short || !canStuff)) return 'pay'
   const isShort = view.kind === 'fixed' && (view.needed ?? 0) > 0

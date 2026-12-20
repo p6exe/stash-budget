@@ -65,13 +65,24 @@ describe('fixed envelopes', () => {
 })
 
 describe('savings envelopes', () => {
+  const of = 'emergency fund, $%s saved of $5,000.00 goal by jun 11, 2027, '
   it.each([
-    ['empty', [], { tone: 'empty', amountNote: 'saved', detail: 'of $5,000.00 goal · by jun 11, 2027', bar: 0, label: 'emergency fund, $0.00 saved, $5,000.00 goal by jun 11, 2027' }],
-    ['on its way', [['stuff', fund, 125000]], { tone: 'ok', corner: null, bar: 0.25, label: 'emergency fund, $1,250.00 saved, 25% of $5,000.00 goal by jun 11, 2027' }],
-    ['reached', [['stuff', fund, 500000]], { tone: 'reached', corner: 'goal reached', done: true, bar: 1, label: 'emergency fund, $5,000.00 saved, goal reached, $5,000.00 goal' }],
-    ['overspent', [['expense', fund, 100]], { tone: 'overspent', corner: 'overspent', label: 'emergency fund, −$1.00 saved, overspent by $1.00' }],
-  ] as const)('%s', (_, steps, expected) => {
-    expect(shown(fund, steps)).toMatchObject(expected)
+    ['not started', [], '2026-12-11', { tone: 'empty', amountNote: 'saved', detail: 'of $5,000.00 goal · by jun 11, 2027', corner: '$833.34 to go', done: false, bar: 0, status: 'needs $833.34 this month' }],
+    ['needing the rest of this month\'s share', [['stuff', fund, 50000]], '2026-12-11', { tone: 'ok', corner: '$333.34 to go', done: false, bar: 0.1, status: 'needs $333.34 this month' }],
+    ['on track', [['stuff', fund, 83334]], '2026-12-11', { tone: 'ok', corner: 'on track', done: true, status: 'on track, $833.34 in this month' }],
+    ['a cent under the goal', [['stuff', fund, 499999]], '2026-12-11', { tone: 'ok', corner: 'on track', done: true, status: 'on track, $4,999.99 in this month' }],
+    ['reached at exactly the goal', [['stuff', fund, 500000]], '2026-12-11', { tone: 'reached', corner: 'reached', done: true, bar: 1, status: 'goal reached' }],
+    ['on its date', [['stuff', fund, 120000]], '2027-06-11', { tone: 'ok', corner: '$3,800.00 to go', status: 'needs $3,800.00 this month' }],
+    ['past its date', [['stuff', fund, 120000]], '2027-06-12', { tone: 'overdue', corner: 'date passed', done: false, bar: 0.24, status: '$3,800.00 short of the goal, which was due jun 11' }],
+    ['past its date in another year', [['stuff', fund, 120000]], '2028-01-02', { status: '$3,800.00 short of the goal, which was due jun 11, 2027' }],
+    ['overspent', [['expense', fund, 100]], '2026-12-11', { tone: 'overspent', corner: 'overspent', bar: 0, status: 'overspent by $1.00' }],
+  ] as const)('%s', (_, steps, today, expected) => {
+    expect(shown(fund, steps, today)).toMatchObject(expected)
+  })
+
+  it('names everything the tile shows, the pace in full', () => {
+    expect(shown(fund, []).label).toBe(`${of.replace('%s', '0.00')}needs $833.34 this month`)
+    expect(shown(fund, [['stuff', fund, 500000]]).label).toBe(`${of.replace('%s', '5,000.00')}goal reached`)
   })
 })
 

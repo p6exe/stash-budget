@@ -129,7 +129,7 @@ export default async function ({ page, url, shot, aria, check, until }) {
     'eating out': 'eating out, −$12.00, overspent by $12.00',
     rent: "rent, $701.42, december's bill isn't marked paid, $701.42",
     'phone bill': 'phone bill, $0.00, due jan 18, needs $12.50',
-    'emergency fund': 'emergency fund, $500.00 saved, 10% of $5,000.00 goal by dec 11, 2027',
+    'emergency fund': 'emergency fund, $500.00 saved of $5,000.00 goal by dec 11, 2027, needs $409.10 this month',
   }
   for (const [name, label] of Object.entries(january)) await tileIs(name, label)
   check(await tile('rent').getByText('dec unpaid', { exact: true }).isVisible(), 'the tile says "dec unpaid"')

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { monthOf } from '../budget/dates.ts'
 import type { FixedView } from '../budget/derive.ts'
-import { withSkippedBill, type FixedEnvelope } from '../budget/model.ts'
-import { d, groceries, ledger, pay, rent, spend, stuffing } from '../budget/testLedger.ts'
+import { withSkippedBill, type EnvelopeId, type FixedEnvelope, type SavingsEnvelope } from '../budget/model.ts'
+import { $, d, groceries, ledger, pay, rent, spend, stuffing } from '../budget/testLedger.ts'
 import { mainAction, payOffer, scheduledWords } from './bill.ts'
 
 const home: FixedEnvelope = { ...rent, createdOn: d('2026-12-01') }
@@ -56,5 +56,21 @@ describe('paying a bill from its sheet', () => {
   it('offers nothing to an archived envelope, or before the first bill', () => {
     expect(shown('2026-12-20', [], { ...home, archived: true }).offer).toBeNull()
     expect(shown('2026-12-20', [], { ...home, dueDay: 18, createdOn: d('2026-12-20') }).offer).toBeNull()
+  })
+})
+
+describe("a goal's sheet", () => {
+  const fund: SavingsEnvelope = { archived: false, createdOn: d('2026-11-01'), id: 's' as EnvelopeId, name: 'trip', emoji: '✈️', order: 0, kind: 'savings', goal: $(100000), goalDate: d('2026-12-19') }
+  const main = (today: string, saves: Parameters<typeof ledger>[0]) => {
+    const budget = ledger([pay(300000, { date: '2026-12-01' }), ...saves], { envelopes: [fund], today })
+    return mainAction(budget.envelope(fund.id)!, null, budget.ready.amount > 0)
+  }
+
+  it('leads with a new date once the date has passed short of the goal, and with stuff before it', () => {
+    expect([main('2026-12-19', []), main('2026-12-20', []), main('2026-12-20', [stuffing([[fund, 100000]], { date: '2026-12-02' })])]).toEqual(['stuff', 'new-date', 'expense'])
+  })
+
+  it('still leads with cover when it is overspent', () => {
+    expect(main('2026-12-20', [spend(fund, 100, { date: '2026-12-02' })])).toBe('cover')
   })
 })

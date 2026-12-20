@@ -45,7 +45,10 @@ describe('EnvelopeTile', () => {
     ['funded', phone, [move('stuff', phone, 1250)], undefined, 'funded', 'dec 18'],
     ['paid', phone, [move('stuff', phone, 1250), move('expense', phone, 1250, '2026-12-10')], undefined, 'paid', 'paid'],
     ['overdue', phone, [move('stuff', phone, 500)], '2026-12-19', 'overdue', 'overdue'],
-    ['goal reached', fund, [move('stuff', fund, 500000)], undefined, 'reached', 'goal reached'],
+    ['goal reached', fund, [move('stuff', fund, 500000)], undefined, 'reached', 'reached'],
+    ['a goal on track', fund, [move('stuff', fund, 83334)], undefined, 'ok', 'on track'],
+    ['what a goal needs', fund, [move('stuff', fund, 50000)], undefined, 'ok', '$333.34 to go'],
+    ['a goal past its date', fund, [move('stuff', fund, 50000)], '2027-06-12', 'overdue', 'date passed'],
   ] as const)('shows %s in words on the tile and in its name', (_, envelope, movements, today, tone, words) => {
     const shown = tile(envelope, [...movements], today)
     expect(shown.tone).toBe(tone)
@@ -56,5 +59,6 @@ describe('EnvelopeTile', () => {
   it('puts the amount and the status in the accessible name', () => {
     expect(tile(groceries, [move('stuff', groceries, 10000), move('expense', groceries, 8800)]).label).toBe('groceries, $12.00, low, 12% left')
     expect(tile(phone, [move('stuff', phone, 500)], '2026-12-19').label).toBe('phone bill, $5.00, overdue since dec 18, needs $7.50')
+    expect(tile(fund, [move('stuff', fund, 50000)]).label).toBe('emergency fund, $500.00 saved of $5,000.00 goal by jun 11, 2027, needs $333.34 this month')
   })
 })

@@ -129,7 +129,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   check(labels.includes('student loan, $0.00, due dec 30, needs $75.00'), 'student loan: due dec 30')
   // Made on the 20th, after the 18th: the first bill is January's, so nothing is overdue yet.
   check(labels.includes('phone bill, $0.00, due jan 18, needs $12.50'), 'phone bill made after its due day is due jan 18, not overdue')
-  check(labels.includes('emergency fund, $0.00 saved, $5,000.00 goal by jun 11, 2027'), 'emergency fund: $5,000.00 goal by jun 11, 2027')
+  check(labels.includes('emergency fund, $0.00 saved of $5,000.00 goal by jun 11, 2027, needs $833.34 this month'), 'emergency fund: $5,000.00 goal by jun 11, 2027, needs $833.34 this month')
   check(!(await page.getByRole('button', { name: /overdue/ }).count()), 'nothing is overdue on dec 20')
   await aria('built')
   await shot('built')

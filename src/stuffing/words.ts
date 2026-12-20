@@ -49,6 +49,7 @@ export function rowWords({ view, amount }: PlanRow, { format }: Pick<Budget, 'fo
 }
 
 function prefix(view: EnvelopeView, locale?: string): string {
+  if (view.kind === 'savings') return view.pace === 'passed' ? 'date passed · ' : ''
   if (view.kind !== 'fixed') return ''
   if (view.missed) return `${monthName(view.missed.month, locale, 'short')} unpaid · `
   if (view.billStatus === 'paid') return ''
@@ -57,6 +58,11 @@ function prefix(view: EnvelopeView, locale?: string): string {
 
 function standing(needed: Cents, amount: Cents, view: EnvelopeView, format: (c: Cents) => string): string {
   if (view.kind === 'savings' && view.reached) return 'goal reached'
+  // It asks for nothing a month, so what is left is to the goal itself.
+  if (view.kind === 'savings' && view.pace === 'passed') {
+    const short = toCents((view.room ?? 0) - amount)
+    return short > 0 ? `${format(short)} short of the goal` : 'reaches the goal'
+  }
   if (view.kind === 'fixed' && view.billStatus === 'paid' && !view.missed && needed === 0) return 'paid'
   if (amount >= needed) return 'covered'
   if (amount > 0) return `${format(toCents(needed - amount))} short`

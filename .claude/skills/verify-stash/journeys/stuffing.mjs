@@ -116,7 +116,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await cardSays('put $1,000.00 into 4 envelopes')
   await app.tileIs('rent', 'rent, $701.42, funded, due dec 31')
   await app.tileIs('groceries', 'groceries, $236.08, 100% left')
-  await app.tileIs('emergency fund', 'emergency fund, $0.00 saved, $5,000.00 goal by jun 11, 2027')
+  await app.tileIs('emergency fund', 'emergency fund, $0.00 saved of $5,000.00 goal by jun 11, 2027, needs $833.34 this month')
   await agree('$1,000.00')
   check((await card.getByRole('list').innerText()).replace(/\s+/g, ' ') === 'variable $286.08 fixed $713.92 spent $0.00', 'the bar is worded: variable, fixed, spent')
   await aria('done')
@@ -151,7 +151,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   check((await amounts('groceries', 'eating out', 'rent', 'phone bill', 'emergency fund')) === '$417.58 $17.58 $701.42 $12.50 $850.92', 'the $52.74 left is split three ways, bills capped')
   await shot('split')
   await stuff()
-  await app.tileIs('emergency fund', 'emergency fund, $850.92 saved, 17% of $5,000.00 goal by jun 11, 2027')
+  await app.tileIs('emergency fund', 'emergency fund, $850.92 saved of $5,000.00 goal by jun 11, 2027, on track, $850.92 in this month')
   await agree('$2,000.00')
 
   // By hand, from the envelope's own sheet, and back to it.

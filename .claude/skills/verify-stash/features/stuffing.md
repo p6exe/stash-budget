@@ -35,7 +35,7 @@ Preconditions:
 - **Over.** Typing $50 for eating out shows `$50.00 more than you have`; the row and keypad do not overlap. After `done` the sheet says `lower an amount or add income first.` and pressing `stuff $1,050.00` saves nothing. `fill to targets` again keeps the $50.00 and lowers groceries.
 - **Double tap.** A double click on `stuff $1,000.00` leaves ready at `$0.00`, no open dialog and focus on the card heading. Tiles read `rent, $701.42, funded, due dec 31` and `groceries, $236.08, 100% left`. The card's list reads variable, fixed and spent with amounts. All of it survives a reload.
 - **Undo.** Two taps 350ms apart on undo return the $1,000 and leave the income; one more undo takes the income back.
-- **Fills.** With $2,000, targets then `split evenly` leaves `$0.00` and puts `$850.92` in emergency fund, whose tile shows 17% of its goal.
+- **Fills.** With $2,000, targets then `split evenly` leaves `$0.00` and puts `$850.92` in emergency fund, whose tile says it is on track with `$850.92` in this month.
 - **From an envelope.** In dialog `eating out`, `stuff` opens on `eating out amount`. `the rest, $300.00`, typing over, Enter to the next row and `done` work; a double tap on `stuff $120.25` returns to dialog `eating out` at `$137.83` and presses nothing on it.
 - **Archive and bring back.** Archiving groceries adds `$417.58 came back` to the card; brought back, its row says `needs $400.00` and its sheet has a `moved out` line.
 - **Two tabs.** Two pages plan $400 and $500 from the same $597.33 and press stuff together. One closes; the other shows how much it is over and cannot save. Both then show the same amount. The log records the refusal when the second press got as far as the store.

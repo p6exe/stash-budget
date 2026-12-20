@@ -15,27 +15,27 @@ export type Presentation = {
   readonly amount: string
   /** Small words after the amount: savings say "saved". */
   readonly amountNote: string | null
-  /** Small words opposite the amount: "low", "dec 31", "overdue", "dec unpaid". */
+  /** Small words opposite the amount: "low", "dec 31", "overdue", "dec unpaid", "$375.00 to go". */
   readonly corner: string | null
-  /** A check mark before the corner: funded, paid, goal reached. */
+  /** A check mark before the corner: funded, paid, on track, goal reached. */
   readonly done: boolean
   /** Savings' second line: "of $5,000.00 goal · by jun 11, 2027". */
   readonly detail: string | null
   /** 0..1. */
   readonly bar: number
-  /** The status as a phrase, no ✓: "low, 12% left", "due dec 18, needs $12.50". */
+  /** The status as a phrase, no ✓: "low, 12% left", "due dec 18, needs $12.50", "needs $375.00 this month". */
   readonly status: string
-  /** The tile's accessible name, starting with the visible name. */
+  /** The tile's accessible name, starting with the visible name, then everything the tile shows. */
   readonly label: string
 }
 
-type Context = Pick<Budget, 'format'>
+type Context = Pick<Budget, 'format' | 'today'>
 
 export function present(view: EnvelopeView, budget: Context, locale?: string): Presentation {
   const parts = presentByKind(view, budget, locale)
   const amount = budget.format(view.balance)
-  const spokenAmount = parts.amountNote ? `${amount} ${parts.amountNote}` : amount
-  return { amountNote: null, corner: null, detail: null, done: false, ...parts, amount, label: `${view.envelope.name}, ${spokenAmount}, ${parts.status}` }
+  const spoken = [amount, parts.amountNote, parts.detail?.replace(' · ', ' ')].filter(Boolean).join(' ')
+  return { amountNote: null, corner: null, detail: null, done: false, ...parts, amount, label: `${view.envelope.name}, ${spoken}, ${parts.status}` }
 }
 
 type Parts = Pick<Presentation, 'tone' | 'bar' | 'status'> & Partial<Pick<Presentation, 'amountNote' | 'corner' | 'detail' | 'done'>>
@@ -88,14 +88,24 @@ function fixed(view: FixedView, budget: Context, locale?: string): Parts {
   }
 }
 
+/** The corner is the pace in short; the status says it in full, for VoiceOver and the sheet. */
 function savings(view: SavingsView, budget: Context, locale?: string): Parts {
-  const goal = budget.format(view.envelope.goal)
-  const by = shortDate(view.envelope.goalDate, locale, { year: true })
-  const common = { amountNote: 'saved', detail: `of ${goal} goal · by ${by}` }
-  if (view.balance < 0) return { ...common, tone: 'overspent', corner: 'overspent', bar: 0, status: `overspent by ${overspentBy(view, budget)}` }
-  if (view.reached) return { ...common, tone: 'reached', corner: 'goal reached', done: true, bar: 1, status: `goal reached, ${goal} goal` }
-  if (view.balance === 0) return { ...common, tone: 'empty', bar: 0, status: `${goal} goal by ${by}` }
-  return { ...common, tone: 'ok', bar: view.goalProgress, status: `${percent(view.goalProgress)} of ${goal} goal by ${by}` }
+  const { format } = budget
+  const { goal, goalDate } = view.envelope
+  const common = { amountNote: 'saved', detail: `of ${format(goal)} goal · by ${shortDate(goalDate, locale, { year: true })}`, bar: view.goalProgress }
+  const saving = { ...common, tone: view.balance === 0 ? 'empty' : 'ok' } as const
+  switch (view.pace) {
+    case 'overspent':
+      return { ...common, tone: 'overspent', corner: 'overspent', bar: 0, status: `overspent by ${overspentBy(view, budget)}` }
+    case 'reached':
+      return { ...common, tone: 'reached', corner: 'reached', done: true, status: 'goal reached' }
+    case 'passed':
+      return { ...common, tone: 'overdue', corner: 'date passed', status: `${format(view.room ?? ZERO)} short of the goal, which was due ${dateNear(goalDate, budget.today, locale)}` }
+    case 'on-pace':
+      return { ...saving, corner: 'on track', done: true, status: view.putIn > 0 ? `on track, ${format(view.putIn)} in this month` : 'on track' }
+    case 'needs':
+      return { ...saving, corner: `${format(view.needed ?? ZERO)} to go`, status: `needs ${format(view.needed ?? ZERO)} this month` }
+  }
 }
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
