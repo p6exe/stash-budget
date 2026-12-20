@@ -149,7 +149,7 @@ export default async function ({ page, context, browser, url, shot: take, aria, 
   check((await spent.getByRole('listitem').allInnerTexts()).map(squeeze).join('; ') === '🛒 groceries $42.10 74%; ✉️ fun money $15.00 26%', 'the legend: groceries $42.10 74%, fun money $15.00 26%')
   check((await spent.locator('svg').evaluate((svg) => svg.closest('[aria-hidden=true]') !== null)) && squeeze(await spent.locator('p').innerText()) === '$57.10 spent', 'the ring is decoration, with the total in the middle')
   await partIs('vs last month', '$57.10 spent by dec 20. by nov 20 it was $52.50, so $4.60 more.')
-  check((await part('savings goals').getByRole('button').getAttribute('aria-label')) === 'emergency fund, $500.00 saved of $5,000.00 goal by dec 11, 2027, on track, $500.00 in this month', 'the savings goal reads as on its tile')
+  check((await part('savings goals').getByRole('button').getAttribute('aria-label')) === 'emergency fund, $500.00 saved of $5,000.00 goal by dec 11, 2027, needs $375.00 this month', 'the savings goal reads as on its tile')
   await part('savings goals').getByRole('button').click()
   await app.dialog('emergency fund').waitFor()
   await uniqueIds('with an envelope open over it')
