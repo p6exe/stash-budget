@@ -277,11 +277,14 @@ async function run(args) {
     }
   } finally {
     await context.tracing.stop({ path: path.join(dir, 'trace.zip') })
-    await browser.close()
   }
   fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify(result, null, 2))
   console.log(`${result.passed ? 'PASS' : 'FAIL'} ${name}${result.error ? `: ${result.error}` : ''}`)
   console.log(`Evidence: ${path.relative(ROOT, dir)}`)
+  // Windows can leave one of WebKit's helper processes half ended, and close() then waits for it for
+  // good. The verdict is in by now, so that only costs a note.
+  const closed = await Promise.race([browser.close().then(() => true), new Promise((r) => setTimeout(() => r(false), 10_000))])
+  if (!closed) console.log(`NOTE ${browserName} did not finish closing after the journey ended.`)
   process.exit(result.passed ? 0 : 1)
 }
 
