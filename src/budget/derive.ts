@@ -188,12 +188,26 @@ export type FixedView = ViewCommon & {
   readonly owed: Cents
   readonly billStatus: BillStatus
 }
+/**
+ * Where a goal stands, the first that holds:
+ *   overspent  the balance is below zero
+ *   reached    the balance is at or over the goal: nothing more is asked of it
+ *   passed     the goal date is before today: it can't be on pace any more, so it asks for nothing a month
+ *   on-pace    this month's share is in (`needed` is 0)
+ *   needs      this month's share isn't, saved yet or not
+ */
+export type SavingsPace = 'overspent' | 'reached' | 'passed' | 'on-pace' | 'needs'
+
 export type SavingsView = ViewCommon & {
   readonly kind: 'savings'
   readonly envelope: SavingsEnvelope
   readonly goalProgress: number
   readonly reached: boolean
-  /** ceil((goal − carriedIn) / months from this month up to, not including, the goal month), at least one month. */
+  readonly pace: SavingsPace
+  /**
+   * ceil((goal − carriedIn) / months from this month up to, not including, the goal month), at least
+   * one month, so the goal month asks for all that is left. 0 once the goal date has passed.
+   */
   readonly perMonth: Cents
 }
 export type EnvelopeView = VariableView | FixedView | SavingsView
@@ -563,16 +577,21 @@ function viewOf(envelope: Envelope, m: EnvelopeMonth, spentLastMonth: Cents, com
       return { ...common, kind: 'fixed', envelope, due, owed, billStatus, missed, skipped: isSkipped ? unpaid : null, scheduled, payable, needed, room: needed }
     }
     case 'savings': {
+      const passed = envelope.goalDate < today
       const monthsLeft = Math.max(1, monthsBetween(monthOf(today), monthOf(envelope.goalDate)))
-      const perMonth = divideUp(positivePart(toCents(envelope.goal - m.carriedIn)), monthsLeft)
+      const perMonth = passed ? ZERO : divideUp(positivePart(toCents(envelope.goal - m.carriedIn)), monthsLeft)
+      const needed = positivePart(toCents(perMonth - m.putIn))
+      const reached = m.balance >= envelope.goal
+      const pace: SavingsPace = m.balance < 0 ? 'overspent' : reached ? 'reached' : passed ? 'passed' : needed === 0 ? 'on-pace' : 'needs'
       return {
         ...common,
         kind: 'savings',
         envelope,
         goalProgress: fraction(m.balance, envelope.goal),
-        reached: m.balance >= envelope.goal,
+        reached,
+        pace,
         perMonth,
-        needed: positivePart(toCents(perMonth - m.putIn)),
+        needed,
         room: positivePart(toCents(envelope.goal - m.balance)),
       }
     }

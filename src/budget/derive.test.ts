@@ -549,10 +549,14 @@ describe('savings pace', () => {
     expect(pace(ledger.at('2027-01-03')).perMonth).toBe(83334)
   })
 
-  it('asks for everything left when the goal month has come or gone', () => {
+  it('asks for everything left in the goal month, up to the goal date itself', () => {
     const ledger = book().income('2027-01-01', 100000).stuff('2027-01-01', fund, 100000)
-    expect(pace(ledger.at('2027-06-01')).perMonth).toBe(400000)
-    expect(pace(ledger.at('2027-08-01')).perMonth).toBe(400000)
+    for (const day of ['2027-06-01', '2027-06-11']) expect(pace(ledger.at(day))).toMatchObject({ perMonth: 400000, needed: 400000, pace: 'needs' })
+  })
+
+  it('asks for nothing a month once the goal date has passed, and still has room for the rest', () => {
+    const ledger = book().income('2027-01-01', 100000).stuff('2027-01-01', fund, 100000)
+    for (const day of ['2027-06-12', '2027-08-01']) expect(pace(ledger.at(day))).toMatchObject({ perMonth: 0, needed: 0, room: 400000, pace: 'passed' })
   })
 
   it('needs nothing once the goal is reached', () => {
@@ -560,6 +564,39 @@ describe('savings pace', () => {
     expect(view.perMonth).toBe(0)
     expect(view.reached).toBe(true)
     expect(view.goalProgress).toBe(1)
+  })
+
+  it.each([
+    ['not started', [], 'needs', 83334],
+    ['part of this month\'s share in', [['stuff', 50000]], 'needs', 33334],
+    ['this month\'s share in', [['stuff', 83334]], 'on-pace', 0],
+    ['a cent under the goal', [['stuff', 499999]], 'on-pace', 0],
+    ['exactly the goal', [['stuff', 500000]], 'reached', 0],
+    ['over the goal', [['stuff', 500100]], 'reached', 0],
+    ['spent below zero', [['expense', 100]], 'overspent', 83334],
+    ['spent back under the goal', [['stuff', 500000], ['expense', 1]], 'on-pace', 0],
+  ] as const)('is %s', (_, steps, state, needed) => {
+    const ledger = book().income('2026-12-01', 600000)
+    for (const [kind, cents] of steps) (kind === 'stuff' ? ledger.stuff : ledger.expense)('2026-12-02', fund, cents)
+    expect(pace(ledger.at('2026-12-11'))).toMatchObject({ pace: state, needed })
+  })
+
+  it('reached beats a passed date, and overspent beats both', () => {
+    const ledger = book().income('2026-12-01', 600000).stuff('2026-12-02', fund, 500000)
+    expect(pace(ledger.at('2027-07-01')).pace).toBe('reached')
+    expect(pace(book().expense('2026-12-02', fund, 100).at('2027-07-01')).pace).toBe('overspent')
+  })
+
+  it('works the month after it was made out from what it carried in', () => {
+    const late: Envelope = { ...fund, createdOn: d('2026-12-20'), goal: $(100000), goalDate: d('2027-04-01') }
+    const ledger = book([late]).income('2026-12-20', 100000).stuff('2026-12-20', late, 10000)
+    expect(pace(ledger.at('2026-12-21'))).toMatchObject({ perMonth: 25000, needed: 15000, pace: 'needs' })
+    expect(pace(ledger.at('2027-01-02'))).toMatchObject({ perMonth: 30000, needed: 30000, pace: 'needs' })
+  })
+
+  it('rounds the monthly share up, so the last month never asks for more', () => {
+    const odd: Envelope = { ...fund, goal: $(100000), goalDate: d('2027-03-15') }
+    expect(pace(book([odd]).at('2026-12-11')).perMonth).toBe(33334)
   })
 })
 
