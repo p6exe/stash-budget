@@ -9,6 +9,7 @@
 .card {
   display: grid;
   gap: 2px;
+  margin-block-end: 24px;
   padding: 6px 16px 14px;
   border-radius: 18px;
   background: var(--surface);

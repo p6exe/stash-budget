@@ -80,6 +80,7 @@
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
   text-align: center;
+  text-wrap: balance;
 }
 
 /* Focus lands here only to be read out, and nothing here can be pressed. */
@@ -136,6 +137,7 @@
 }
 
 .row dt {
+  flex: none;
   color: var(--muted);
 }
 

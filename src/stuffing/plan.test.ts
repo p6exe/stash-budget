@@ -198,9 +198,9 @@ describe('a row says where it stands', () => {
 
   it("says when last month's bill is unpaid, even once this month's is paid", () => {
     const unpaid = at('2027-01-02', [rent], pay(300000), put(rent, 70142))
-    expect([words(rent, 0, unpaid), words(rent, 70142, unpaid)]).toEqual(['december unpaid · needs $701.42', 'december unpaid · covered'])
+    expect([words(rent, 0, unpaid), words(rent, 70142, unpaid)]).toEqual(['dec unpaid · needs $701.42', 'dec unpaid · covered'])
     const paid = at('2027-01-02', [rent], pay(300000), put(rent, 140284), { kind: 'expense', date: d('2027-01-02'), from: rent.id, amount: $(70142) })
-    expect(words(rent, 0, paid)).toBe('december unpaid · covered')
+    expect(words(rent, 0, paid)).toBe('dec unpaid · covered')
   })
 
   it('says paid and goal reached', () => {

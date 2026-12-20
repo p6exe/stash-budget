@@ -50,7 +50,7 @@ export function rowWords({ view, amount }: PlanRow, { format }: Pick<Budget, 'fo
 
 function prefix(view: EnvelopeView, locale?: string): string {
   if (view.kind !== 'fixed') return ''
-  if (view.missed) return `${monthName(view.missed.month, locale)} unpaid · `
+  if (view.missed) return `${monthName(view.missed.month, locale, 'short')} unpaid · `
   if (view.billStatus === 'paid') return ''
   return `${view.billStatus === 'overdue' ? 'overdue' : `due ${shortDate(view.due, locale)}`} · `
 }
