@@ -64,20 +64,20 @@ function Failure({ failure }: { failure: string | null }) {
 function CurrencySetting() {
   const { settings } = useBudget()
   const { shown, failure, change } = useSettingSave(settings.currency, store.setCurrency)
-  const fieldId = useId()
   const hintId = useId()
   return (
     <div className={styles.field}>
-      <label htmlFor={fieldId} className={styles.label}>
-        currency
+      {/* The label holds the select, so the word and the field are one target. */}
+      <label className={styles.labelled}>
+        <span className={styles.label}>currency</span>
+        <select className={controls.input} value={shown} aria-describedby={hintId} onChange={(e) => void change(e.target.value as Currency)}>
+          {CURRENCIES.map((currency) => (
+            <option key={currency} value={currency}>
+              {currencyName(currency)}
+            </option>
+          ))}
+        </select>
       </label>
-      <select id={fieldId} className={controls.input} value={shown} aria-describedby={hintId} onChange={(e) => void change(e.target.value as Currency)}>
-        {CURRENCIES.map((currency) => (
-          <option key={currency} value={currency}>
-            {currencyName(currency)}
-          </option>
-        ))}
-      </select>
       <p id={hintId} className={controls.hint}>
         {CURRENCY_HINT}
       </p>

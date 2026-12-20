@@ -28,6 +28,11 @@
   border-block-start: 1px solid var(--line);
 }
 
+.labelled {
+  display: grid;
+  gap: 8px;
+}
+
 .label {
   font-weight: 600;
   line-height: 1.3;
