@@ -5,9 +5,9 @@
 import { liveQuery } from 'dexie'
 import { db, SCHEMA_VERSION, type StashDb } from './db.ts'
 import { deriveBudget, type Snapshot } from './derive.ts'
-import { monthOf, type LocalDate, type MonthKey } from './dates.ts'
+import { monthOf, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
 import { tryChange } from './change.ts'
-import { toAmount } from './money.ts'
+import { toAmount, type Currency } from './money.ts'
 import {
   DEFAULT_SETTINGS,
   READY,
@@ -78,6 +78,13 @@ export function createStore(stash: StashDb) {
     afterWrite()
     return result
   }
+
+  /** The settings row with `edit` made, from the defaults if there is no row yet. */
+  const putSettings = (edit: (settings: Settings) => Partial<Settings>) =>
+    write(async () => {
+      const settings = (await stash.settings.get('app')) ?? { ...DEFAULT_SETTINGS, id: 'app' as const }
+      await stash.settings.put({ ...settings, ...edit(settings) })
+    })
 
   /** Inside a write transaction. */
   const apply = async (change: Change, today: LocalDate): Promise<Receipt> => {
@@ -196,11 +203,13 @@ export function createStore(stash: StashDb) {
       }),
 
     /** The rollover toggle: takes effect next month, never rewriting a month already lived. */
-    setRollover: (on: boolean, today: LocalDate) =>
-      write(async () => {
-        const settings = (await stash.settings.get('app')) ?? { ...DEFAULT_SETTINGS, id: 'app' as const }
-        await stash.settings.put({ ...settings, rollover: withRollover(settings.rollover, on, today) })
-      }),
+    setRollover: (on: boolean, today: LocalDate) => putSettings(({ rollover }) => ({ rollover: withRollover(rollover, on, today) })),
+
+    /** The currency's symbol only: every stored amount stays the same number of cents. */
+    setCurrency: (currency: Currency) => putSettings(() => ({ currency })),
+
+    /** The calendar's first column. */
+    setWeekStart: (weekStart: Weekday) => putSettings(() => ({ weekStart })),
 
     exportBackup: async (): Promise<Backup> => {
       const { settings, envelopes, movements } = await stash.transaction('r', stash.settings, stash.envelopes, stash.movements, read)

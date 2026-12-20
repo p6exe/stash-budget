@@ -134,6 +134,28 @@ describe('round trip', () => {
   })
 })
 
+describe('settings', () => {
+  it('changes the currency and week start alone, the same however often, and re-values nothing', async () => {
+    await withEnvelopes()
+    await record(TODAY, income(200000), stuff(groceries, 10000))
+    await store.setRollover(false, TODAY)
+    const before = await store.load()
+    for (let i = 0; i < 2; i++) {
+      await store.setCurrency('EUR')
+      await store.setWeekStart(1)
+    }
+    const after = await store.load()
+    expect(after.settings).toEqual({ ...before.settings, currency: 'EUR', weekStart: 1 })
+    expect(after.movements).toEqual(before.movements)
+    expect(deriveBudget(after, TODAY).balance(groceries.id)).toBe(10000)
+  })
+
+  it('writes the first settings row from the defaults', async () => {
+    await store.setWeekStart(1)
+    expect((await store.load()).settings).toEqual({ ...DEFAULT_SETTINGS, weekStart: 1 })
+  })
+})
+
 describe('change', () => {
   it('writes a retried draft once, and an edit keeps its recorded time', async () => {
     await withEnvelopes()
