@@ -91,6 +91,7 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 │ ┌─────────────────────────────┐ │
 │ │🚨 emergency fund  $0.00 saved│ │  ← full-width tile
 │ │ of $5,000 goal · by jun 2027 │ │
+│ │ $833.34 to go               │ │  ← the pace, in short
 │ │ ◔━━━━━━━━━━━━━━━━━━━━━━━━━━━ │ │  ← goal progress bar
 │ └─────────────────────────────┘ │
 │ [ + new envelope ]              │
@@ -119,6 +120,8 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
   - **Low (under 20% left):** the bar turns amber.
   - **Overspent:** the amount turns red and says "overspent by $X"; its sheet leads with **cover $X**, a move filled in with what is short: from Ready to Stuff when that has enough, otherwise you pick where from.
   - **Fixed and fully funded:** a small ✓ next to the due date. **Paid** this month and **overdue** show in words too.
+  - **Savings** show their pace on a line of their own: "$833.34 to go", "✓ on track", "✓ reached" or "date passed". The VoiceOver name and the sheet say it in full: "needs $833.34 this month", "on track, $833.34 in this month", "goal reached", "$1,200.00 short of the goal, which was due nov 30". Once the date has passed a goal asks for nothing a month, and its sheet leads with **set a new date**. The sheet's settings show goal, by and pace ("$833.34 a month"), with no pace once the goal is reached or its date has passed.
+  - **A goal reached** by a save made in this tab (a stuffing, a move in, an edited or deleted entry) gets a short confetti burst and "emergency fund reached its $5,000.00 goal 🎉", read politely by VoiceOver. Several at once are named together. Never on load, reload, midnight, another tab's save, an undo or a lowered goal, and nothing is stored. With reduced motion there are only the words. Going back under and reaching it again celebrates again.
   - Every status is in words on the tile and in its VoiceOver name ("rent, $701.42, funded, due dec 31"), never color alone.
 - **Group headers** show each group's total (collapsing them is a later nicety).
 
@@ -145,7 +148,7 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 ```
 
 - **Tap an amount** to type it on the same keypad as the add sheet. Beside the keypad: **needs $X**, **the rest, $X** and **done**.
-- **Fill to targets** gives each envelope what it still needs this month: a bill its amount, a variable envelope its monthly target, savings its "needs $X this month". **Like last month** repeats what last month put in, less what this month already has. **Split evenly** shares what is left in whole cents; bills stop at what they need and goals at the goal.
+- **Fill to targets** gives each envelope what it still needs this month: a bill its amount, a variable envelope its monthly target, savings its "needs $X this month", and a goal past its date nothing. **Like last month** repeats what last month put in, less what this month already has. **Split evenly** shares what is left in whole cents; bills stop at what they need and goals at the goal.
 - **Short of money:** bills go first by due date, then variable, then savings, each filled before the next. A sentence says who is short and who got nothing.
 - **What you type stays.** Quick fills only change the other amounts, and pressing one twice changes nothing more. **Clear** starts over.
 - **Too much** can be typed but not saved: the total turns red and says "$50.00 more than you have".
@@ -287,7 +290,7 @@ palette = {
 | **Onboarding** | Currency → first income → pick starter envelopes |
 | **Starter envelope templates** | groceries, eating out, fun money, rent, phone, emergency fund |
 | **PIN lock** | Financial data on a shared phone |
-| **Celebrations** | Confetti when a savings goal or a fully stuffed month is reached |
+| **Celebrations** | Confetti when a fully stuffed month is reached (a savings goal reached came with Phase 8) |
 
 ### Later / maybe
 - Split one transaction across envelopes
@@ -391,7 +394,8 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - `history(pot?)` = every entry, or those that touch one envelope or Ready to Stuff, by day, with scheduled ones apart.
 - `isSpendFree(day)` = a finished day, on or after the first movement, with no expense from a variable envelope.
 - `moneyIn` / `moneyOut` = income + refunds / expenses dated in the month, up to today.
-- `savingsNeededPerMonth` = ⌈(goal − balance at month start) ÷ months left⌉, counting this month up to but not including the goal month, at least one. $5,000 by Jun 11 seen in December is $833.34/mo.
+- `savingsNeededPerMonth` = ⌈(goal − balance at month start) ÷ months left⌉, counting this month up to but not including the goal month, at least one, so the goal month asks for all that is left. $5,000 by Jun 11 seen in December is $833.34/mo. Once the goal date has passed it is 0, so `needed` is 0 and fill to targets gives nothing, while `room` is still the rest of the goal.
+- A goal's pace is the first that holds: overspent, reached (balance ≥ goal), date passed (goal date before today), on pace (`needed` is 0), needs.
 - `month(m)` = all that the overview shows of a month: its days with their bills and entries, and the four values below. `monthRange` = the months it can show.
 - `upcoming` = the month's scheduled movements, plus each fixed envelope's unpaid bill on its due day (clamped to short months), overdue once the day has passed, starting from its first bill month. Last month has only its missed bill, older months nothing.
 - `spending` = the month's expenses by envelope, biggest first, adding up to `moneyOut`.
@@ -451,7 +455,8 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 
 ### Phase 8: Savings envelopes
 - Goal progress, "needs $X/mo", celebration at 100%, savings included in fill to targets.
-- ✅ **Done when:** the emergency fund tile shows correct progress and pace.
+- A goal past its date: no pace, how far short it is, and **set a new date**.
+- ✅ **Done when:** the emergency fund tile shows correct progress and pace. Proven by the verify-stash `savings` journey in WebKit, light and dark: the pace before, during and after this month's share, fill to targets with savings in it, a goal reached by a stuffing (confetti and words once) and undone (nothing), reached by a move, with reduced motion (words only) and from another tab (nothing here), a reload, the goal date passing with money short, and a new date.
 
 ### Phase 9: Settings & custom palettes
 - Settings sheet behind ⋯; appearance with all presets, a custom accent color for each mode with generated shades, contrast check and live preview.
