@@ -3,7 +3,7 @@
 // render this and decide nothing, so a status can never show as color alone or read differently
 // to VoiceOver than it looks.
 import type { Budget, EnvelopeView, FixedView, SavingsView, VariableView } from '../budget/derive.ts'
-import type { LocalDate } from '../budget/dates.ts'
+import { firstDayOf, monthOf, type LocalDate, type MonthKey } from '../budget/dates.ts'
 import { fraction, toCents, ZERO } from '../budget/money.ts'
 
 /** Drives color through data-tone. Every tone also has words. */
@@ -15,7 +15,7 @@ export type Presentation = {
   readonly amount: string
   /** Small words after the amount: savings say "saved". */
   readonly amountNote: string | null
-  /** Small words opposite the amount: "low", "dec 31", "overdue". */
+  /** Small words opposite the amount: "low", "dec 31", "overdue", "dec unpaid". */
   readonly corner: string | null
   /** A check mark before the corner: funded, paid, goal reached. */
   readonly done: boolean
@@ -70,13 +70,17 @@ function variable(view: VariableView, budget: Context): Parts {
 function fixed(view: FixedView, budget: Context, locale?: string): Parts {
   const due = shortDate(view.due, locale)
   const needs = view.needed ?? ZERO
-  const progress = fraction(view.balance, view.owed)
+  const progress = fraction(view.balance, toCents(view.owed + (view.missed?.owed ?? 0)))
   if (view.balance < 0) return { tone: 'overspent', corner: 'overspent', bar: 0, status: `overspent by ${overspentBy(view, budget)}` }
+  if (view.missed) {
+    const { month, owed } = view.missed
+    return { tone: 'overdue', corner: `${monthName(month, locale, 'short')} unpaid`, bar: progress, status: `${monthName(month, locale)}'s bill isn't marked paid, ${budget.format(owed)}` }
+  }
   switch (view.billStatus) {
     case 'overdue':
       return { tone: 'overdue', corner: 'overdue', bar: progress, status: needs > 0 ? `overdue since ${due}, needs ${budget.format(needs)}` : `overdue since ${due}` }
     case 'paid':
-      return { tone: 'paid', corner: 'paid', done: true, bar: 1, status: `paid for ${monthName(view.due, locale)}` }
+      return { tone: 'paid', corner: 'paid', done: true, bar: 1, status: `paid for ${monthName(monthOf(view.due), locale)}` }
     case 'funded':
       return { tone: 'funded', corner: due, done: true, bar: 1, status: `funded, due ${due}` }
     case 'upcoming':
@@ -109,9 +113,14 @@ export function shortDate(date: LocalDate, locale?: string, { year = false } = {
   return formatDate(date, locale, { month: 'short', day: 'numeric', ...(year && { year: 'numeric' }) })
 }
 
-/** "december". */
-export function monthName(date: LocalDate, locale?: string): string {
-  return formatDate(date, locale, { month: 'long' })
+/** shortDate, with the year once it isn't this year's. */
+export function dateNear(date: LocalDate, today: LocalDate, locale?: string): string {
+  return shortDate(date, locale, { year: date.slice(0, 4) !== today.slice(0, 4) })
+}
+
+/** "december", or "dec". */
+export function monthName(month: MonthKey, locale?: string, style: 'long' | 'short' = 'long'): string {
+  return formatDate(firstDayOf(month), locale, { month: style })
 }
 
 /** 1 → "1st", 22 → "22nd". English, like the rest of the copy. */

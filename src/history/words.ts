@@ -1,10 +1,11 @@
 // Every sentence about an entry. The card's last line, the lists and undo all read the same words.
 import { sameRows } from '../budget/change.ts'
+import type { LocalDate } from '../budget/dates.ts'
 import type { Budget } from '../budget/derive.ts'
 import { effectOn, entryFrom, type Entry } from '../budget/entries.ts'
 import { READY, entryOf, flowOf, isEnvelopeId, type EnvelopeId, type Pot, type Receipt } from '../budget/model.ts'
 import { toCents, ZERO, type Cents } from '../budget/money.ts'
-import { shortDate } from '../envelopes/present.ts'
+import { dateNear } from '../envelopes/present.ts'
 
 type Context = Pick<Budget, 'format' | 'today' | 'envelope' | 'balance'>
 
@@ -20,7 +21,7 @@ export function moveEnds(entry: Extract<Entry, { kind: 'move' }>): { readonly fr
   return flowOf(entry.rows[0]) as { from: Pot; to: Pot }
 }
 
-const day = (entry: Entry, today: string, locale?: string) => shortDate(entry.date, locale, { year: entry.date.slice(0, 4) !== today.slice(0, 4) })
+const day = (entry: Entry, today: LocalDate, locale?: string) => dateNear(entry.date, today, locale)
 
 /** "$42.10 from groceries", "$50.00 from eating out to groceries", "$1,000.00 into 4 envelopes". */
 function what(entry: Entry, budget: Context): string {

@@ -62,8 +62,16 @@ type EnvelopeCommon = {
 
 /** Spent bit by bit. `monthlyTarget` is what "fill to targets" stuffs each month. */
 export type VariableEnvelope = EnvelopeCommon & { readonly kind: 'variable'; readonly monthlyTarget: Amount | null }
-/** A monthly bill of `bill`, due on `dueDay` (clamped in short months). */
-export type FixedEnvelope = EnvelopeCommon & { readonly kind: 'fixed'; readonly bill: Amount; readonly dueDay: DayOfMonth }
+/**
+ * A monthly bill of `bill`, due on `dueDay` (clamped in short months). `skippedBills` are months
+ * whose unpaid bill wasn't owed after all. Rows from before it existed don't have it.
+ */
+export type FixedEnvelope = EnvelopeCommon & {
+  readonly kind: 'fixed'
+  readonly bill: Amount
+  readonly dueDay: DayOfMonth
+  readonly skippedBills?: readonly MonthKey[]
+}
 /** Save `goal` by `goalDate`. */
 export type SavingsEnvelope = EnvelopeCommon & { readonly kind: 'savings'; readonly goal: Amount; readonly goalDate: LocalDate }
 
@@ -71,8 +79,8 @@ export type Envelope = VariableEnvelope | FixedEnvelope | SavingsEnvelope
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
-/** What the envelope form submits. The store owns order, archived and createdOn. */
-export type EnvelopeDraft = DistributiveOmit<Envelope, 'order' | 'archived' | 'createdOn'>
+/** What the envelope form submits. The store owns order, archived, createdOn and skippedBills. */
+export type EnvelopeDraft = DistributiveOmit<Envelope, 'order' | 'archived' | 'createdOn' | 'skippedBills'>
 
 /**
  * The first month a bill is owed: the month it was made if its due day (clamped) is today or
@@ -81,6 +89,13 @@ export type EnvelopeDraft = DistributiveOmit<Envelope, 'order' | 'archived' | 'c
 export function firstBillMonth(e: Pick<FixedEnvelope, 'createdOn' | 'dueDay'>): MonthKey {
   const month = monthOf(e.createdOn)
   return dateIn(month, e.dueDay) >= e.createdOn ? month : addMonths(month, 1)
+}
+
+/** `envelope` with `month`'s bill counted as owed or not. The same object when nothing changes. */
+export function withSkippedBill(envelope: FixedEnvelope, month: MonthKey, skipped: boolean): FixedEnvelope {
+  const { skippedBills = [] } = envelope
+  if (skippedBills.includes(month) === skipped) return envelope
+  return { ...envelope, skippedBills: skipped ? [...skippedBills, month].sort() : skippedBills.filter((m) => m !== month) }
 }
 
 // ---- the ledger -----------------------------------------------------------------------
@@ -193,9 +208,17 @@ export function isStuffing(m: Movement): boolean {
   return m.kind === 'stuff' && (entryOf(m.id) as string) !== m.id
 }
 
-/** Paying a month's bill has one id per envelope and month, so paying twice is one row. */
-export function payId(envelope: EnvelopeId, month: MonthKey): MovementId {
-  return `pay:${envelope}:${month}` as MovementId
+/**
+ * The first payment of a month's bill is `pay:<envelope>:<month>`. That row can be edited like any
+ * other, to another day or envelope, so a later payment of the month gets the next free id instead
+ * of writing over it.
+ */
+export function payId(envelope: EnvelopeId, month: MonthKey, taken: readonly Movement[]): MovementId {
+  const ids = new Set<string>(taken.map((m) => m.id))
+  const first = `pay:${envelope}:${month}`
+  let id = first
+  for (let n = 2; ids.has(id); n++) id = `${first}:${n}`
+  return id as MovementId
 }
 
 export function isBillPayment(id: MovementId): boolean {

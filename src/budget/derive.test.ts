@@ -23,8 +23,9 @@ const id = (s: string) => s as EnvelopeId
 const base = { emoji: '✉️', archived: false, createdOn: d('2026-01-01') }
 const groceries: Envelope = { ...base, id: id('groceries'), name: 'groceries', order: 0, kind: 'variable', monthlyTarget: $(30000) }
 const fun: Envelope = { ...base, id: id('fun'), name: 'fun money', order: 1, kind: 'variable', monthlyTarget: null }
-const rent: Envelope = { ...base, id: id('rent'), name: 'rent', order: 0, kind: 'fixed', bill: $(70142), dueDay: 31 }
-const phone: Envelope = { ...base, id: id('phone'), name: 'phone bill', order: 1, kind: 'fixed', bill: $(1250), dueDay: 18 }
+const bills = { ...base, createdOn: d('2026-12-01') }
+const rent: Envelope = { ...bills, id: id('rent'), name: 'rent', order: 0, kind: 'fixed', bill: $(70142), dueDay: 31 }
+const phone: Envelope = { ...bills, id: id('phone'), name: 'phone bill', order: 1, kind: 'fixed', bill: $(1250), dueDay: 18 }
 const fund: Envelope = { ...base, id: id('fund'), name: 'emergency fund', order: 0, kind: 'savings', goal: $(500000), goalDate: d('2027-06-11') }
 const ALL = [groceries, fun, rent, phone, fund]
 
@@ -141,7 +142,7 @@ describe('rollover off', () => {
     expect(view.carriedIn).toBe(0)
     expect(view.balance).toBe(0)
     expect(b.ready.amount).toBe(7000)
-    expect(b.ready.returnedThisMonth).toBe(7000)
+    expect(b.ready).toMatchObject({ sweptThisMonth: 7000, returnedThisMonth: 0 })
   })
 
   it('keeps an overspent variable balance in the envelope', () => {
@@ -290,7 +291,7 @@ describe('month totals', () => {
 
 describe('fixed envelopes and upcoming', () => {
   it('clamps the due day to the month and knows when the bill is funded and paid', () => {
-    const ledger = book().income('2027-02-01', 100000).stuff('2027-02-01', rent, 70142)
+    const ledger = book([{ ...rent, createdOn: d('2027-02-01') }]).income('2027-02-01', 100000).stuff('2027-02-01', rent, 70142)
     const funded = ledger.at('2027-02-10').envelope(rent.id) as FixedView
     expect(funded.due).toBe('2027-02-28')
     expect(funded.owed).toBe(70142)
@@ -354,6 +355,71 @@ describe('fixed envelopes and upcoming', () => {
     expect(b.month(mk('2026-12')).upcoming).toEqual([expect.objectContaining({ kind: 'bill', date: '2026-12-31', amount: 142 })])
     expect(b.month(mk('2027-01')).upcoming.map((item) => item.kind === 'bill' && item.amount)).toEqual([1250, 70142])
     expect(b.month(mk('2026-11')).upcoming).toEqual([])
+  })
+})
+
+describe("last month's bill that was never marked paid", () => {
+  const funded = () => book([rent, phone]).income('2026-12-01', 200000).stuff('2026-12-02', rent, 70142)
+  const at = (ledger: ReturnType<typeof book>, today: string, e: Envelope = rent) => ledger.at(today).envelope(e.id) as FixedView
+
+  it('is missed from the 1st, and the money kept for it does not count for the new bill', () => {
+    const ledger = funded()
+    expect(at(ledger, '2026-12-31')).toMatchObject({ missed: null, needed: 0, billStatus: 'funded', payable: [{ month: '2026-12', due: '2026-12-31', owed: 70142 }] })
+    const january = at(ledger, '2027-01-01')
+    expect(january).toMatchObject({ missed: { month: '2026-12', due: '2026-12-31', owed: 70142 }, due: '2027-01-31', owed: 70142, billStatus: 'upcoming', needed: 70142, room: 70142 })
+    expect(january.payable.map((b) => b.month)).toEqual(['2026-12', '2027-01'])
+    ledger.income('2027-01-01', 70142).stuff('2027-01-01', rent, 70142)
+    expect(at(ledger, '2027-01-02')).toMatchObject({ needed: 0, billStatus: 'funded' })
+  })
+
+  it('is what a partly paid one still lacks, and gone once an expense dated in its month covers it', () => {
+    const ledger = funded().expense('2026-12-20', rent, 70000)
+    expect(at(ledger, '2027-01-05')).toMatchObject({ missed: { owed: 142 }, balance: 142, needed: 70142 })
+    ledger.expense('2026-12-31', rent, 142)
+    expect(at(ledger, '2027-01-05')).toMatchObject({ missed: null, needed: 70142, payable: [{ month: '2027-01' }] })
+  })
+
+  it('still asks for the old one after the new one is paid', () => {
+    expect(at(funded().expense('2027-01-03', rent, 70142), '2027-01-05')).toMatchObject({ billStatus: 'paid', missed: { owed: 70142 }, needed: 70142, payable: [{ month: '2026-12' }] })
+  })
+
+  it('looks at last month only, so a long time away asks about one bill', () => {
+    const april = at(funded(), '2027-04-10')
+    expect(april).toMatchObject({ missed: { month: '2027-03', due: '2027-03-31', owed: 70142 }, needed: 70142 })
+    expect(april.payable).toHaveLength(2)
+  })
+
+  it('names the last day of a short month', () => {
+    expect(at(funded(), '2027-03-01').missed).toEqual({ month: '2027-02', due: '2027-02-28', owed: 70142 })
+  })
+
+  it.each([
+    ['a month before the first bill', { ...phone, createdOn: d('2026-12-20') }, null],
+    ['an archived envelope', { ...phone, archived: true }, null],
+    ['one that was skipped', { ...phone, skippedBills: [mk('2026-12')] }, { month: '2026-12', due: '2026-12-18', owed: 1250 }],
+  ] as const)('is not missed for %s', (_, envelope, skipped) => {
+    expect(at(book([envelope]), '2027-01-05', envelope)).toMatchObject({ missed: null, skipped, needed: 1250 })
+  })
+
+  it('a skipped month says nothing about the next', () => {
+    const envelope: Envelope = { ...phone, skippedBills: [mk('2026-12')] }
+    expect(at(book([envelope]), '2027-02-05', envelope)).toMatchObject({ missed: { month: '2027-01' }, skipped: null })
+  })
+
+  it('has nothing to pay before the first bill', () => {
+    expect(at(book([{ ...phone, createdOn: d('2026-12-20') }]), '2026-12-20', phone)).toMatchObject({ owed: 1250, payable: [] })
+  })
+})
+
+describe('what a month starts with', () => {
+  it('is every balance carried in, with nothing added to it when rollover swept the rest to ready', () => {
+    const ledger = (rollover: readonly RolloverChange[]) =>
+      book(ALL, rollover).income('2026-12-01', 200000).stuff('2026-12-01', groceries, 4500).stuff('2026-12-01', rent, 70142).stuff('2026-12-01', fun, 1000).expense('2026-12-30', fun, 3000)
+    expect(ledger([]).at('2027-01-01').carriedOver).toBe(4500 + 70142 - 2000)
+    const off = ledger(withRollover([], false, d('2026-12-05'))).at('2027-01-01')
+    expect(off.carriedOver).toBe(70142 - 2000)
+    expect(off.ready.sweptThisMonth).toBe(4500)
+    expect(off.ready.amount).toBe(200000 - 75642 + 4500)
   })
 })
 
@@ -435,7 +501,7 @@ describe('the envelope a new expense starts on', () => {
 })
 
 describe('what ready to stuff is made of', () => {
-  it('starts from what was ready at the end of last month, and the parts add up', () => {
+  it('starts from what was ready at the end of last month, keeps what the 1st swept in apart from moves, and adds up', () => {
     const ready = book([groceries], [{ from: mk('2026-12'), on: false }])
       .income('2026-11-01', 10000)
       .stuff('2026-11-02', groceries, 4000)
@@ -443,7 +509,7 @@ describe('what ready to stuff is made of', () => {
       .fromReady('2026-12-02', groceries, 3000)
       .move('2026-12-03', groceries, READY, 500)
       .at('2026-12-11').ready
-    expect(ready).toMatchObject({ carriedIn: 6000, incomeThisMonth: 5000, stuffedThisMonth: 3000, returnedThisMonth: 4500, amount: 12500, used: true })
+    expect(ready).toMatchObject({ carriedIn: 6000, incomeThisMonth: 5000, stuffedThisMonth: 3000, returnedThisMonth: 500, sweptThisMonth: 4000, amount: 12500, used: true })
     expect(book().income('2026-12-24', 100).at('2026-12-11').ready).toMatchObject({ carriedIn: 0, used: false })
   })
 })

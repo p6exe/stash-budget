@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { LocalDate } from '../budget/dates.ts'
+import type { LocalDate, MonthKey } from '../budget/dates.ts'
 import { deriveBudget, type Budget } from '../budget/derive.ts'
-import { DEFAULT_SETTINGS, type Envelope, type EnvelopeId, type Movement, type MovementId, type Timestamp } from '../budget/model.ts'
+import { DEFAULT_SETTINGS, type Envelope, type EnvelopeId, type Movement, type MovementId, type RolloverChange, type Timestamp } from '../budget/model.ts'
 import { toAmount, toCents, type Amount } from '../budget/money.ts'
 import { presentCard } from './card.ts'
 
@@ -47,6 +47,31 @@ describe('what the card says', () => {
   it('asks for an envelope when there is money and nowhere to put it', () => {
     const none = deriveBudget({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [{ ...pay(5000), id: 'm' as MovementId, recordedAt: 0 as Timestamp, note: '' } as Movement] }, d('2026-12-20'))
     expect(card(none)).toMatchObject({ tone: 'ready', canStuff: false, lines: ['$50.00 came in this month', 'make an envelope below, then stuff it.'] })
+  })
+})
+
+describe('a new month', () => {
+  const december = [pay(200000), put(groceries, 4500), put(rent, 70000)]
+  const off = [{ from: '2027-01' as MonthKey, on: false }]
+  const lines = (today: string, rollover: readonly RolloverChange[], ...rows: Fields[]) => {
+    const { snapshot } = at(today, ...rows)
+    return card(deriveBudget({ ...snapshot, settings: { ...DEFAULT_SETTINGS, rollover } }, d(today))).lines
+  }
+
+  it.each([
+    ['not before the 1st', '2026-12-31', [], december, ['$2,000.00 came in this month, $745.00 stuffed']],
+    ['what carried over', '2027-01-01', [], december, ["it's january. $745.00 carried over in your envelopes."]],
+    ['less what was overspent', '2027-01-01', [], [...december, spend(groceries, 5000)], ["it's january. $695.00 carried over in your envelopes."]],
+    ['what carried and what came back', '2027-01-01', off, december, ["it's january. $700.00 carried over in your envelopes. $45.00 left over from december came back."]],
+    ['only what came back', '2027-01-01', off, [pay(200000), put(groceries, 4500)], ["it's january. $45.00 left over from december came back."]],
+    ['still there on the 20th, before any stuffing', '2027-01-20', [], [...december, pay(5000, '2027-01-19')], ["it's january. $745.00 carried over in your envelopes.", '$50.00 came in this month']],
+    ['until one', '2027-01-20', [], [...december, pay(5000, '2027-01-19'), put(groceries, 1000, '2027-01-19')], ['$50.00 came in this month, $10.00 stuffed']],
+    ['months later, for the month it is', '2027-04-02', off, december, ["it's april. $700.00 carried over in your envelopes."]],
+    ['nothing carried', '2027-01-01', [], [pay(200000)], []],
+    ['everything was stuffed', '2027-01-01', [], [pay(4500), put(groceries, 4500)], ['all stuffed ✓', "it's january. $45.00 carried over in your envelopes."]],
+    ['coming income says its year', '2026-12-20', [], [pay(80000, '2027-01-02')], ['$800.00 comes in on jan 2, 2027']],
+  ] as const)('%s', (_, today, rollover, rows, expected) => {
+    expect(lines(today, rollover, ...rows)).toEqual(expected)
   })
 })
 

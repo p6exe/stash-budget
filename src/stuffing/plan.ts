@@ -1,7 +1,7 @@
 // The stuffing being planned: who gets how much, before anything is saved. Pure: the sheet holds
 // a Draft and renders a Plan. No cent can get lost, because amounts are whole Cents and `left` is
 // always ready minus the sum of the rows.
-import type { Budget, EnvelopeView } from '../budget/derive.ts'
+import type { Budget, EnvelopeView, FixedView } from '../budget/derive.ts'
 import { addMonths } from '../budget/dates.ts'
 import type { EnvelopeId, EnvelopeKind } from '../budget/model.ts'
 import { positivePart, sum, toAmount, toCents, ZERO, type Amount, type Cents } from '../budget/money.ts'
@@ -125,10 +125,11 @@ export function applyFill(budget: Budget, draft: Draft, fill: Fill): { readonly 
   return { draft: next, report: { fill, kept, ...shared } }
 }
 
-/** Who gets money first: bills by due date, an overdue one first, then variable, then savings, each in screen order. */
+/** Who gets money first: bills by due date, one unpaid since last month or overdue first, then variable, then savings, each in screen order. */
 export function fillOrder(budget: Budget): readonly EnvelopeView[] {
   const of = (kind: EnvelopeKind) => budget.groups.find((g) => g.kind === kind)!.envelopes
-  const bills = of('fixed').filter((v) => v.kind === 'fixed').sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
+  const since = (v: FixedView) => v.missed?.due ?? v.due
+  const bills = of('fixed').filter((v) => v.kind === 'fixed').sort((a, b) => (since(a) < since(b) ? -1 : since(a) > since(b) ? 1 : 0))
   return [...bills, ...of('variable'), ...of('savings')]
 }
 

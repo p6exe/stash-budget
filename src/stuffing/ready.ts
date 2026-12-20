@@ -1,7 +1,7 @@
 import type { Budget } from '../budget/derive.ts'
-import { firstDayOf } from '../budget/dates.ts'
+import { addMonths, firstDayOf } from '../budget/dates.ts'
 import { toCents, type Cents } from '../budget/money.ts'
-import { shortDate } from '../envelopes/present.ts'
+import { monthName, shortDate } from '../envelopes/present.ts'
 
 export type ReadyStep = { readonly words: string; readonly amount: Cents }
 
@@ -9,6 +9,7 @@ export type ReadyStep = { readonly words: string; readonly amount: Cents }
 export function readySteps({ ready, thisMonth }: Pick<Budget, 'ready' | 'thisMonth'>, locale?: string): readonly ReadyStep[] {
   return [
     { words: `ready on ${shortDate(firstDayOf(thisMonth), locale)}`, amount: ready.carriedIn },
+    { words: `left over from ${monthName(addMonths(thisMonth, -1), locale)}`, amount: ready.sweptThisMonth },
     { words: 'came in', amount: ready.incomeThisMonth },
     { words: 'put in envelopes', amount: toCents(-ready.stuffedThisMonth) },
     { words: 'came back from envelopes', amount: ready.returnedThisMonth },

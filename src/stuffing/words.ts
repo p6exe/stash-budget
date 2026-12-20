@@ -2,7 +2,7 @@
 import type { Budget, EnvelopeView } from '../budget/derive.ts'
 import { toCents, type Cents } from '../budget/money.ts'
 import type { EnvelopeId, EnvelopeKind } from '../budget/model.ts'
-import { shortDate } from '../envelopes/present.ts'
+import { monthName, shortDate } from '../envelopes/present.ts'
 import type { Fill, FillReport, PlanRow } from './plan.ts'
 
 export const FILL_LABELS: { readonly [F in Fill]: string } = { targets: 'fill to targets', 'last-month': 'like last month', split: 'split evenly' }
@@ -49,13 +49,15 @@ export function rowWords({ view, amount }: PlanRow, { format }: Pick<Budget, 'fo
 }
 
 function prefix(view: EnvelopeView, locale?: string): string {
-  if (view.kind !== 'fixed' || view.billStatus === 'paid') return ''
+  if (view.kind !== 'fixed') return ''
+  if (view.missed) return `${monthName(view.missed.month, locale)} unpaid · `
+  if (view.billStatus === 'paid') return ''
   return `${view.billStatus === 'overdue' ? 'overdue' : `due ${shortDate(view.due, locale)}`} · `
 }
 
 function standing(needed: Cents, amount: Cents, view: EnvelopeView, format: (c: Cents) => string): string {
   if (view.kind === 'savings' && view.reached) return 'goal reached'
-  if (view.kind === 'fixed' && view.billStatus === 'paid' && needed === 0) return 'paid'
+  if (view.kind === 'fixed' && view.billStatus === 'paid' && !view.missed && needed === 0) return 'paid'
   if (amount >= needed) return 'covered'
   if (amount > 0) return `${format(toCents(needed - amount))} short`
   return `needs ${format(needed)}${view.kind === 'savings' ? ' this month' : ''}`

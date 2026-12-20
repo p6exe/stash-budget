@@ -93,6 +93,14 @@ describe('fill to targets', () => {
     expect(fillOrder(at('2026-12-20', ALL)).map((v) => v.envelope.name)).toEqual(['rent', 'phone bill', 'groceries', 'fun money', 'eating out', 'emergency fund'])
   })
 
+  it("puts last month's unpaid bill first, and keeps its money out of every fill", () => {
+    const soon = bill('water', 2, 3000, 2)
+    const b = at('2027-01-02', [rent, phone, soon], pay(100000), put(rent, 70142), pay(60000, '2027-01-02'))
+    expect(fillOrder(b).map((v) => v.envelope.name)).toEqual(['rent', 'water', 'phone bill'])
+    expect(press(b, EMPTY_DRAFT, 'targets').amounts).toEqual({ rent: 70142, water: 3000, 'phone bill': 1250 })
+    expect(press(b, EMPTY_DRAFT, 'split').amounts.rent).toBe(70142)
+  })
+
   it('keeps what was typed, and replaces an earlier fill', () => {
     const b = at('2026-12-20', ALL, pay(80000))
     expect(press(b, typed([fun, 2500]), 'split', 'targets')).toEqual({
@@ -186,6 +194,13 @@ describe('a row says where it stands', () => {
     [fund, 100, '$832.34 short'],
   ])('%#: %o with %i cents', (e, cents, expected) => {
     expect(words(e, cents)).toBe(expected)
+  })
+
+  it("says when last month's bill is unpaid, even once this month's is paid", () => {
+    const unpaid = at('2027-01-02', [rent], pay(300000), put(rent, 70142))
+    expect([words(rent, 0, unpaid), words(rent, 70142, unpaid)]).toEqual(['december unpaid · needs $701.42', 'december unpaid · covered'])
+    const paid = at('2027-01-02', [rent], pay(300000), put(rent, 140284), { kind: 'expense', date: d('2027-01-02'), from: rent.id, amount: $(70142) })
+    expect(words(rent, 0, paid)).toBe('december unpaid · covered')
   })
 
   it('says paid and goal reached', () => {

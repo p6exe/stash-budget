@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { deriveBudget, type Budget } from '../budget/derive.ts'
-import type { LocalDate } from '../budget/dates.ts'
+import type { LocalDate, MonthKey } from '../budget/dates.ts'
 import { toAmount, toCents, type Amount } from '../budget/money.ts'
 import { DEFAULT_SETTINGS, type Envelope, type EnvelopeId, type Movement, type MovementId, type Timestamp } from '../budget/model.ts'
-import { ordinal, present, shortDate } from './present.ts'
+import { dateNear, monthName, ordinal, present, shortDate } from './present.ts'
 
 const d = (s: string) => s as LocalDate
 const $ = (n: number): Amount => toAmount(toCents(n))!
 const common = { emoji: '✉️', order: 0, archived: false, createdOn: d('2026-12-01') }
 const groceries: Envelope = { ...common, id: 'groceries' as EnvelopeId, name: 'groceries', kind: 'variable', monthlyTarget: null }
 const rent: Envelope = { ...common, id: 'rent' as EnvelopeId, name: 'rent', kind: 'fixed', bill: $(70142), dueDay: 31 }
+const JAN_5 = '2027-01-05'
 const phone: Envelope = { ...common, id: 'phone' as EnvelopeId, name: 'phone bill', kind: 'fixed', bill: $(1250), dueDay: 18 }
 const fund: Envelope = { ...common, id: 'fund' as EnvelopeId, name: 'emergency fund', kind: 'savings', goal: $(500000), goalDate: d('2027-06-11') }
 
@@ -47,6 +48,11 @@ describe('fixed envelopes', () => {
     ['overdue though funded', [['stuff', phone, 1250]], '2026-12-19', { tone: 'overdue', corner: 'overdue', label: 'phone bill, $12.50, overdue since dec 18' }],
     ['paid', [['stuff', phone, 1250], ['expense', phone, 1250, '2026-12-10']], '2026-12-11', { tone: 'paid', corner: 'paid', done: true, bar: 1, label: 'phone bill, $0.00, paid for december' }],
     ['overspent beats every bill status', [['stuff', phone, 1250], ['expense', phone, 2000, '2026-12-10']], '2026-12-11', { tone: 'overspent', corner: 'overspent', label: 'phone bill, −$7.50, overspent by $7.50' }],
+    ["last month's unpaid, with its money there", [['stuff', phone, 1250]], JAN_5, { tone: 'overdue', corner: 'dec unpaid', done: false, bar: 0.5, label: "phone bill, $12.50, december's bill isn't marked paid, $12.50" }],
+    ['with enough for both', [['stuff', phone, 2500]], JAN_5, { tone: 'overdue', corner: 'dec unpaid', bar: 1, label: "phone bill, $25.00, december's bill isn't marked paid, $12.50" }],
+    ["last month's partly paid", [['stuff', phone, 1250], ['expense', phone, 1000, '2026-12-10']], JAN_5, { corner: 'dec unpaid', label: "phone bill, $2.50, december's bill isn't marked paid, $2.50" }],
+    ['overspent beats that too', [['expense', phone, 500, '2026-12-10']], JAN_5, { tone: 'overspent', corner: 'overspent', label: 'phone bill, −$5.00, overspent by $5.00' }],
+    ["last month's paid", [['stuff', phone, 1250], ['expense', phone, 1250, '2026-12-18']], JAN_5, { tone: 'empty', corner: 'jan 18', label: 'phone bill, $0.00, due jan 18, needs $12.50' }],
   ] as const)('%s', (_, steps, today, expected) => {
     expect(shown(phone, steps, today)).toMatchObject(expected)
   })
@@ -74,6 +80,11 @@ describe('words', () => {
     expect(shortDate(d('2026-12-31'), 'en-US')).toBe('dec 31')
     expect(shortDate(d('2027-06-11'), 'en-US', { year: true })).toBe('jun 11, 2027')
     expect(shortDate(d('2026-12-31'), 'en-GB')).toBe('31 dec')
+  })
+
+  it('adds the year to a day of another year, and names months', () => {
+    expect([d('2026-12-31'), d('2027-01-02')].map((day) => dateNear(day, d('2026-12-20'), 'en-US'))).toEqual(['dec 31', 'jan 2, 2027'])
+    expect([monthName('2026-12' as MonthKey, 'en-US'), monthName('2026-12' as MonthKey, 'en-US', 'short')]).toEqual(['december', 'dec'])
   })
 
   it('writes ordinals', () => {

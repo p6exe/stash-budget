@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tryChange } from './change.ts'
-import { addDays, type LocalDate, type MonthKey } from './dates.ts'
+import { addDays, addMonths, type LocalDate, type MonthKey } from './dates.ts'
 import { StashDb } from './db.ts'
-import { deriveBudget, type Budget, type Snapshot } from './derive.ts'
+import { deriveBudget, type Budget, type FixedView, type Snapshot } from './derive.ts'
 import {
   DEFAULT_SETTINGS,
   OUTSIDE,
@@ -112,7 +112,7 @@ function net({ movements }: Snapshot, today: LocalDate): number {
 }
 
 describe('property: random histories through the real store', () => {
-  it('money adds up after every add, edit, delete, undo, archive and day that passes', { timeout: 120_000 }, async () => {
+  it('money adds up after every add, edit, delete, undo, archive, bill paid or skipped, rollover switched, and day or month that passes', { timeout: 120_000 }, async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     const seen: Record<string, number> = {}
     const count = (what: string) => (seen[what] = (seen[what] ?? 0) + 1)
@@ -130,7 +130,7 @@ describe('property: random histories through the real store', () => {
       await store.restoreBackup({ format: 'stash-backup', schema: 2, exportedAt: 0 as Timestamp, settings: { ...DEFAULT_SETTINGS, rollover }, envelopes: [0, 1, 2, 3, 4].map(envelope), movements: [] })
       let older: Receipt | null = null
 
-      for (let step = 0; step < 70; step++) {
+      for (let step = 0; step < 110; step++) {
         const where = `seed ${seed}, step ${step}`
         vi.setSystemTime((clock += 60_000))
         const before = await store.load()
@@ -145,11 +145,15 @@ describe('property: random histories through the real store', () => {
         const id = newMovementId()
 
         let change: Change | null = null
-        const roll = int(13)
+        const roll = int(17)
         if (roll <= 1) change = adding({ kind: 'income', id, amount: $(1 + int(20000)), date: anyDay(), note: '' })
         else if (roll <= 3) change = adding({ kind: 'expense', id, from: pick(before.envelopes).id, amount: $(1 + int(9000)), date: anyDay(), note: '' })
         else if (roll === 4) {
-          const move = moneyMove({ id, from: pick(pots), to: pick(pots), amount: $(1 + int(9000)), date: pastDay(), note: '' })
+          // Often takes what undoing a deleted move would need, which chance alone hardly ever does.
+          const wanted = older?.was[0] && flowOf(older.was[0]).from
+          const from = wanted && wanted !== OUTSIDE && r() < 0.6 ? wanted : pick(pots)
+          const all = toAmount(budget.balance(from))
+          const move = moneyMove({ id, from, to: pick(pots), amount: all && r() < 0.5 ? all : $(1 + int(9000)), date: pastDay(), note: '' })
           change = move && adding(move)
         } else if (roll === 5) change = adding(...stuffDrafts(newEntryId(), plan(), pastDay()))
         else if (roll === 6 && entries.length > 0) change = deleting(pick(entries).rows)
@@ -165,10 +169,45 @@ describe('property: random histories through the real store', () => {
         else if (roll === 10) {
           const archived = before.envelopes.filter((e) => e.archived)
           if (archived.length > 0) await store.bringBackEnvelope(pick(archived).id)
-        } else if (roll === 11) today = addDays(today, int(9))
+        } else if (roll === 11) today = addDays(today, r() < 0.2 ? 31 + int(100) : int(9))
         else if (roll === 12 && older) {
           change = undoing(older)
           older = null
+        } else if (roll === 13) {
+          const on = r() < 0.5
+          await store.setRollover(on, today)
+          const after = deriveBudget(await store.load(), today)
+          for (const pot of pots) expect(after.balance(pot), where).toBe(budget.balance(pot))
+          for (const e of before.envelopes) for (const back of [0, -1, -2]) expect(after.envelopeMonth(e.id, addMonths(budget.thisMonth, back)), where).toEqual(budget.envelopeMonth(e.id, addMonths(budget.thisMonth, back)))
+          const next = after.envelopeMonth('e0' as EnvelopeId, addMonths(budget.thisMonth, 1))!
+          expect(next.returned, where).toBe(on ? 0 : Math.max(0, budget.balance('e0' as EnvelopeId)))
+          count(on ? 'rollover on' : 'rollover off')
+        } else if (roll >= 14) {
+          const view = budget.envelope(pick(['e1', 'e4']) as EnvelopeId) as FixedView
+          const { id: bill, archived } = view.envelope
+          if (roll === 14 && (view.missed || view.skipped)) {
+            const { month } = (view.missed ?? view.skipped)!
+            await store.skipBill(bill, month, view.missed !== null)
+            const after = deriveBudget(await store.load(), today)
+            for (const pot of pots) expect(after.balance(pot), where).toBe(budget.balance(pot))
+            expect(after.envelope(bill), where).toMatchObject({ missed: view.skipped, skipped: view.missed })
+            count(view.missed ? 'skipped' : 'owed after all')
+          } else if (roll > 14 && !archived && view.payable.length > 0) {
+            const { month, owed } = view.payable[0]
+            const receipt = (await store.payBill(bill, month, today))!
+            const paid = await store.load()
+            const after = deriveBudget(paid, today)
+            expect(after.balance(bill), where).toBe(budget.balance(bill) - owed)
+            expect((after.envelope(bill) as FixedView).payable, where).toEqual(view.payable.slice(1))
+            expect(paid.movements.filter((m) => !receipt.now.some((n) => n.id === m.id)), where).toEqual(before.movements)
+            expect(await store.payBill(bill, month, today), where).toBeNull()
+            count(month === budget.thisMonth ? 'paid this month' : 'paid last month')
+            if (receipt.now[0].id.split(':').length > 3) count('paid beside a payment that was changed')
+            if (r() < 0.3) {
+              await store.change(undoing(receipt), today)
+              expect(byId((await store.load()).movements), where).toEqual(byId(before.movements))
+            }
+          }
         }
 
         if (change && change.was.length + change.now.length > 0) {
@@ -213,13 +252,13 @@ describe('property: random histories through the real store', () => {
         const now = deriveBudget(end, today)
         expect(shown(now), where).toBe(net(end, today))
         for (const e of end.envelopes) if (e.archived) expect(now.balance(e.id), where).toBe(0)
-        const { carriedIn, incomeThisMonth, stuffedThisMonth, returnedThisMonth, amount } = now.ready
-        expect(carriedIn + incomeThisMonth - stuffedThisMonth + returnedThisMonth, where).toBe(amount)
+        const { carriedIn, sweptThisMonth, incomeThisMonth, stuffedThisMonth, returnedThisMonth, amount } = now.ready
+        expect(carriedIn + sweptThisMonth + incomeThisMonth - stuffedThisMonth + returnedThisMonth, where).toBe(amount)
         for (const e of now.history().days.flatMap((day) => day.entries)) for (const m of e.rows) expect(Object.values(flowOf(m)).some((p) => p === READY || isEnvelopeId(p)), where).toBe(true)
       }
       await stash.delete()
     }
     // A generator that never reaches a case proves nothing about it.
-    for (const what of ['added', 'edited', 'deleted', 'undone later', 'archived', 'not-enough', 'archived-envelope', 'undo refused: not-enough', 'undo refused: changed-elsewhere']) expect(seen[what] ?? 0, `${what}: ${JSON.stringify(seen)}`).toBeGreaterThan(0)
+    for (const what of ['added', 'edited', 'deleted', 'undone later', 'archived', 'not-enough', 'archived-envelope', 'undo refused: not-enough', 'undo refused: changed-elsewhere', 'rollover on', 'rollover off', 'skipped', 'owed after all', 'paid this month', 'paid last month', 'paid beside a payment that was changed']) expect(seen[what] ?? 0, `${what}: ${JSON.stringify(seen)}`).toBeGreaterThan(0)
   })
 })

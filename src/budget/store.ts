@@ -5,22 +5,23 @@
 import { liveQuery } from 'dexie'
 import { db, SCHEMA_VERSION, type StashDb } from './db.ts'
 import { deriveBudget, type Snapshot } from './derive.ts'
-import { monthOf, type LocalDate } from './dates.ts'
+import { monthOf, type LocalDate, type MonthKey } from './dates.ts'
 import { tryChange } from './change.ts'
-import { positivePart, toAmount, toCents } from './money.ts'
+import { toAmount } from './money.ts'
 import {
   DEFAULT_SETTINGS,
   READY,
+  adding,
   checkEnvelope,
   payId,
   withRollover,
+  withSkippedBill,
   type Change,
   type Envelope,
   type EnvelopeDraft,
   type EnvelopeId,
   type EnvelopeKind,
   type Movement,
-  type MovementDraft,
   type MovementId,
   type Receipt,
   type Rejection,
@@ -110,17 +111,22 @@ export function createStore(stash: StashDb) {
 
     /**
      * Create or edit an envelope. A new one goes last in its kind and is made `today`; an edit
-     * keeps its place, archived state and creation day. The kind never changes.
+     * keeps its place, archived state, creation day and skipped bills. The kind never changes.
      */
     saveEnvelope: (draft: EnvelopeDraft, today: LocalDate) =>
       write(async () => {
-        const existing = await stash.envelopes.get(draft.id)
+        const snapshot = await read()
+        const existing = snapshot.envelopes.find((e) => e.id === draft.id)
         const rejection = checkEnvelope(draft, existing)
         if (rejection) throw new RecordError(rejection)
-        const siblings = await stash.envelopes.filter((e) => e.kind === draft.kind).toArray()
-        const order = existing?.order ?? Math.max(-1, ...siblings.map((e) => e.order)) + 1
-        const stored = { order, archived: existing?.archived ?? false, createdOn: existing?.createdOn ?? today }
-        await stash.envelopes.put({ ...draft, name: draft.name.trim(), ...stored } as Envelope)
+        const name = draft.name.trim()
+        if (!existing) {
+          const order = Math.max(-1, ...snapshot.envelopes.filter((e) => e.kind === draft.kind).map((e) => e.order)) + 1
+          await stash.envelopes.put({ ...draft, name, order, archived: false, createdOn: today })
+          return
+        }
+        const edited = { ...existing, ...draft, name } as Envelope
+        await stash.envelopes.put(keepingLastBillSettled(snapshot, edited, today))
       }),
 
     /**
@@ -165,21 +171,28 @@ export function createStore(stash: StashDb) {
       }),
 
     /**
-     * Bring this month's bill to fully paid with one expense dated today. Its id is
-     * pay:<envelope>:<month>, so a double tap writes the same row and never pays twice.
+     * Pay what `month`'s bill still lacks, with one expense. This month's is dated today, and last
+     * month's on its due day, because an expense counts for the month it is dated in. null when
+     * nothing is owed, which is how a double tap and a second tab pay once.
      */
-    payBill: (id: EnvelopeId, today: LocalDate) =>
+    payBill: (id: EnvelopeId, month: MonthKey, today: LocalDate): Promise<Receipt | null> =>
       write(async () => {
         const snapshot = await read()
         const view = deriveBudget(snapshot, today).envelope(id)
         if (view?.kind !== 'fixed') throw new RecordError(view ? { reason: 'not-a-bill', id } : { reason: 'unknown-envelope', id })
-        const paymentId = payId(id, monthOf(today))
-        const previous = snapshot.movements.find((m) => m.id === paymentId)
-        const paidElsewhere = view.spent - (previous?.amount ?? 0)
-        const amount = toAmount(positivePart(toCents(view.envelope.bill - paidElsewhere)))
-        if (!amount) return
-        const draft: MovementDraft = { kind: 'expense', id: paymentId, from: id, amount, date: today, note: '' }
-        await apply({ was: previous ? [previous] : [], now: [draft] }, today)
+        const bill = view.payable.find((b) => b.month === month)
+        const amount = bill && toAmount(bill.owed)
+        if (!amount) return null
+        const date = month === monthOf(today) ? today : bill.due
+        return apply(adding({ kind: 'expense', id: payId(id, month, snapshot.movements), from: id, amount, date, note: '' }), today)
+      }),
+
+    /** Say that `month`'s unpaid bill wasn't owed, or that it was after all. */
+    skipBill: (id: EnvelopeId, month: MonthKey, skipped: boolean) =>
+      write(async () => {
+        const envelope = await stash.envelopes.get(id)
+        if (envelope?.kind !== 'fixed') throw new RecordError(envelope ? { reason: 'not-a-bill', id } : { reason: 'unknown-envelope', id })
+        await stash.envelopes.put(withSkippedBill(envelope, month, skipped))
       }),
 
     /** The rollover toggle: takes effect next month, never rewriting a month already lived. */
@@ -206,6 +219,20 @@ export function createStore(stash: StashDb) {
         ])
       }),
   }
+}
+
+/**
+ * An edit is about the bills to come: a higher amount, or a later due day, must not turn last month's
+ * bill, settled until now, into one that was never paid.
+ */
+function keepingLastBillSettled(snapshot: Snapshot, edited: Envelope, today: LocalDate): Envelope {
+  const missedIn = (envelopes: readonly Envelope[]) => {
+    const view = deriveBudget({ ...snapshot, envelopes }, today).envelope(edited.id)
+    return view?.kind === 'fixed' ? view.missed : null
+  }
+  if (edited.kind !== 'fixed' || missedIn(snapshot.envelopes)) return edited
+  const missed = missedIn(snapshot.envelopes.map((e) => (e.id === edited.id ? edited : e)))
+  return missed ? withSkippedBill(edited, missed.month, true) : edited
 }
 
 export const store = createStore(db)

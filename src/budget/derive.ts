@@ -61,6 +61,8 @@ export type Budget = {
   history(pot?: Pot): History
   /** null until the first stuffing. Moving money out of ready is not one. */
   readonly spentSinceLastStuff: SpentSinceStuff | null
+  /** What every envelope together started this month with, after any sweep. */
+  readonly carriedOver: Cents
   /** One group per kind, in ENVELOPE_KINDS order, archived envelopes left out. */
   readonly groups: readonly EnvelopeGroup[]
   /** Archived envelopes by name. */
@@ -85,7 +87,7 @@ export type ReadyToStuff = {
    * negative when the past changes under it: income is lowered or deleted, or the phone's date moves.
    */
   readonly amount: Cents
-  /** What was ready when this month began. carriedIn + income + returned − stuffed is `amount`. */
+  /** What was ready when last month ended. carriedIn + swept + income + returned − stuffed is `amount`. */
   readonly carriedIn: Cents
   /** Whether any money up to today ever went in or out of it. */
   readonly used: boolean
@@ -95,8 +97,10 @@ export type ReadyToStuff = {
   readonly incomeThisMonth: Cents
   /** Stuffed, or moved out to an envelope. */
   readonly stuffedThisMonth: Cents
-  /** Moves back to ready plus leftovers returned on the 1st (rollover off). */
+  /** Moved back from envelopes. */
   readonly returnedThisMonth: Cents
+  /** Leftovers that came back on the 1st (rollover off). No entry stands for them. */
+  readonly sweptThisMonth: Cents
 }
 
 export type SpentSinceStuff = {
@@ -156,9 +160,21 @@ export type VariableView = ViewCommon & { readonly kind: 'variable'; readonly en
  */
 export type BillStatus = 'upcoming' | 'funded' | 'overdue' | 'paid'
 
+/** One month's bill and what it still lacks, always more than 0. */
+export type OwedBill = { readonly month: MonthKey; readonly due: LocalDate; readonly owed: Cents }
+
 export type FixedView = ViewCommon & {
   readonly kind: 'fixed'
   readonly envelope: FixedEnvelope
+  /**
+   * Last month's bill if it was never marked paid. `needed` and `room` count it as still owed, so its
+   * money isn't offered to this month's. Only last month is looked at: older history never nags.
+   */
+  readonly missed: OwedBill | null
+  /** The same, once the person said it wasn't owed. It counts for nothing, and can be put back. */
+  readonly skipped: OwedBill | null
+  /** What can be paid today, oldest first: `missed`, then this month's bill. */
+  readonly payable: readonly OwedBill[]
   /** The bill it is working toward: this month's due date, or the first one when billing starts next month. */
   readonly due: LocalDate
   /** What that bill still needs: the bill minus this month's expenses, never below 0. The full bill before billing starts. */
@@ -288,6 +304,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
   }
 
   const now = walkTo(thisMonth)!
+  const last = walkTo(addMonths(thisMonth, -1))
   const nowTotals = buckets.get(thisMonth)?.totals
 
   const envelopeMonth = (id: EnvelopeId, month: MonthKey): EnvelopeMonth | undefined => {
@@ -297,7 +314,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
   }
 
   const views = new Map<EnvelopeId, EnvelopeView>()
-  for (const e of envelopes) views.set(e.id, viewOf(e, now.envelopes.get(e.id)!, today))
+  for (const e of envelopes) views.set(e.id, viewOf(e, now.envelopes.get(e.id)!, last?.envelopes.get(e.id)?.spent ?? ZERO, today))
 
   const active = envelopes.filter((e) => !e.archived).sort((a, b) => a.order - b.order)
   const groups = ENVELOPE_KINDS.map((kind) => {
@@ -393,13 +410,14 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     format: (c) => formatMoney(c, settings.currency),
     ready: {
       amount: now.ready,
-      carriedIn: walkTo(addMonths(thisMonth, -1))?.ready ?? ZERO,
+      carriedIn: last?.ready ?? ZERO,
       used: now.returned > 0 || posted.some((m) => Object.values(flowOf(m)).includes(READY)),
       coming: comingIncome(scheduled),
       depositsThisMonth: nowTotals?.deposits ?? 0,
       incomeThisMonth: toCents(nowTotals?.income ?? 0),
       stuffedThisMonth: toCents(nowTotals?.readyOut ?? 0),
-      returnedThisMonth: toCents((nowTotals ? nowTotals.readyIn - nowTotals.income : 0) + now.returned),
+      returnedThisMonth: toCents(nowTotals ? nowTotals.readyIn - nowTotals.income : 0),
+      sweptThisMonth: now.returned,
     },
     latest: latestEntry(ledger, today, isActive),
     newestAt: newestOf(ledger)?.recordedAt ?? (0 as Timestamp),
@@ -409,6 +427,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     entry: (id) => entries().find((entry) => entry.id === id),
     history,
     spentSinceLastStuff,
+    carriedOver: sum(Array.from(now.envelopes.values(), (m) => m.carriedIn)),
     groups,
     archived,
     archivePlan,
@@ -436,7 +455,15 @@ function latestEntry(ledger: readonly Movement[], today: LocalDate, isActive: (i
   return envelopes.every(isActive) ? entryFrom(id, rows) : null
 }
 
-function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): EnvelopeView {
+/** Last month's bill if it isn't fully paid. An archived envelope takes no payment, so it never asks for one. */
+function lastBill(envelope: FixedEnvelope, spentLastMonth: Cents, today: LocalDate): OwedBill | null {
+  const month = addMonths(monthOf(today), -1)
+  const owed = positivePart(toCents(envelope.bill - spentLastMonth))
+  if (envelope.archived || month < firstBillMonth(envelope) || owed === 0) return null
+  return { month, due: dateIn(month, envelope.dueDay), owed }
+}
+
+function viewOf(envelope: Envelope, m: EnvelopeMonth, spentLastMonth: Cents, today: LocalDate): EnvelopeView {
   const available = toCents(positivePart(m.carriedIn) + m.putIn)
   const left = fraction(m.balance, available)
   const status: EnvelopeStatus = m.balance < 0 ? 'overspent' : m.balance === 0 ? 'empty' : left < LOW_FRACTION ? 'low' : 'ok'
@@ -450,9 +477,14 @@ function viewOf(envelope: Envelope, m: EnvelopeMonth, today: LocalDate): Envelop
       const billMonth = thisMonth >= first ? thisMonth : first
       const due = dateIn(billMonth, envelope.dueDay)
       const owed = billMonth === thisMonth ? positivePart(toCents(envelope.bill - m.spent)) : envelope.bill
-      const needed = positivePart(toCents(owed - m.balance))
-      const billStatus: BillStatus = owed === 0 ? 'paid' : due < today ? 'overdue' : m.balance >= owed ? 'funded' : 'upcoming'
-      return { ...common, kind: 'fixed', envelope, due, owed, billStatus, needed, room: needed }
+      const unpaid = lastBill(envelope, spentLastMonth, today)
+      const isSkipped = unpaid !== null && envelope.skippedBills?.includes(unpaid.month) === true
+      const missed = isSkipped ? null : unpaid
+      const payable = [...(missed ? [missed] : []), ...(billMonth === thisMonth && owed > 0 ? [{ month: thisMonth, due, owed }] : [])]
+      const owedInAll = toCents(owed + (missed?.owed ?? 0))
+      const needed = positivePart(toCents(owedInAll - m.balance))
+      const billStatus: BillStatus = owed === 0 ? 'paid' : due < today ? 'overdue' : m.balance >= owedInAll ? 'funded' : 'upcoming'
+      return { ...common, kind: 'fixed', envelope, due, owed, billStatus, missed, skipped: isSkipped ? unpaid : null, payable, needed, room: needed }
     }
     case 'savings': {
       const monthsLeft = Math.max(1, monthsBetween(monthOf(today), monthOf(envelope.goalDate)))

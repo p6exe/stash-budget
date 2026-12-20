@@ -3,8 +3,8 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StashDb } from './db.ts'
 import { createStore, RecordError, type Backup, type BudgetLoad } from './store.ts'
-import { deriveBudget } from './derive.ts'
-import type { LocalDate } from './dates.ts'
+import { deriveBudget, type FixedView } from './derive.ts'
+import type { LocalDate, MonthKey } from './dates.ts'
 import { toAmount, toCents, type Amount } from './money.ts'
 import {
   DEFAULT_SETTINGS,
@@ -420,34 +420,139 @@ describe('archiveEnvelope and bringBackEnvelope', () => {
 })
 
 describe('payBill', () => {
-  it('pays the bill once however many times it is tapped', async () => {
+  const id = rent.id as EnvelopeId
+  const [DEC, JAN] = ['2026-12', '2027-01'] as MonthKey[]
+  const JAN_3 = '2027-01-03' as LocalDate
+  const rows = async () => (await store.load()).movements
+  const rentOn = async (today: LocalDate) => deriveBudget(await store.load(), today).envelope(id) as FixedView
+
+  it('pays the bill once however many times it is tapped, and undo takes it back', async () => {
     await withEnvelopes()
-    await store.payBill(rent.id as EnvelopeId, TODAY)
-    await store.payBill(rent.id as EnvelopeId, TODAY)
-    const payments = (await store.load()).movements
-    expect(payments).toEqual([{ kind: 'expense', id: `pay:${rent.id}:2026-12`, from: rent.id, amount: 70142, date: TODAY, note: '', recordedAt: NOW }])
+    const receipt = await store.payBill(id, DEC, TODAY)
+    expect(await store.payBill(id, DEC, TODAY)).toBeNull()
+    expect(await rows()).toEqual([{ kind: 'expense', id: `pay:${rent.id}:2026-12`, from: rent.id, amount: 70142, date: TODAY, note: '', recordedAt: NOW }])
+    await store.change(undoing(receipt!), TODAY)
+    expect(await rows()).toEqual([])
+  })
+
+  it('pays once from two tabs at the same time', async () => {
+    await withEnvelopes()
+    const tab = createStore(new StashDb(stash.name))
+    const receipts = await Promise.all([store.payBill(id, DEC, TODAY), tab.payBill(id, DEC, TODAY)])
+    expect(receipts.filter(Boolean)).toHaveLength(1)
+    expect(await rows()).toHaveLength(1)
   })
 
   it('pays only what is still owed, and nothing once paid', async () => {
     await withEnvelopes()
     await record(TODAY, expense(rent, 70000, '2026-12-01' as LocalDate))
-    await store.payBill(rent.id as EnvelopeId, TODAY)
-    const pay = (await store.load()).movements.find((m) => m.id.startsWith('pay:'))
-    expect(pay?.amount).toBe(142)
-    await store.payBill(rent.id as EnvelopeId, TODAY)
-    expect((await store.load()).movements).toHaveLength(2)
+    await store.payBill(id, DEC, TODAY)
+    expect((await rows()).find((m) => m.id.startsWith('pay:'))?.amount).toBe(142)
+    expect(await store.payBill(id, DEC, TODAY)).toBeNull()
+    expect(await rows()).toHaveLength(2)
   })
 
-  it('pays next month with a new id', async () => {
+  it("dates last month's on its due day, so it counts for that month, and this month's on today", async () => {
     await withEnvelopes()
-    await store.payBill(rent.id as EnvelopeId, TODAY)
-    await store.payBill(rent.id as EnvelopeId, '2027-01-03' as LocalDate)
-    expect((await store.load()).movements.map((m) => m.id).sort()).toEqual([`pay:${rent.id}:2026-12`, `pay:${rent.id}:2027-01`])
+    await store.payBill(id, DEC, JAN_3)
+    expect(await rows()).toMatchObject([{ id: `pay:${rent.id}:2026-12`, date: '2026-12-31', amount: 70142 }])
+    expect(await rentOn(JAN_3)).toMatchObject({ missed: null, owed: 70142, balance: -70142 })
+    await store.payBill(id, JAN, JAN_3)
+    expect((await rows()).map((m) => [m.id, m.date])).toEqual([[`pay:${rent.id}:2026-12`, '2026-12-31'], [`pay:${rent.id}:2027-01`, JAN_3]])
+    expect((await rentOn(JAN_3)).billStatus).toBe('paid')
   })
 
-  it('refuses an envelope that is not a bill', async () => {
+  it('pays no month but this one and the last', async () => {
     await withEnvelopes()
-    expect(await rejection(store.payBill(groceries.id as EnvelopeId, TODAY))).toEqual({ reason: 'not-a-bill', id: groceries.id })
+    for (const month of ['2026-11', '2027-01', '2027-03'] as MonthKey[]) expect(await store.payBill(id, month, TODAY)).toBeNull()
+    expect(await rows()).toEqual([])
+  })
+
+  it.each([
+    ['to another month', { date: '2026-11-20' }, 70142],
+    ['to another envelope', { from: groceries.id }, 70142],
+    ['to a lower amount', { amount: 70000, note: 'less the deposit' }, 142],
+  ])('leaves a payment that was changed %s as it is, and pays the rest of the month beside it', async (_, fields, rest) => {
+    await withEnvelopes()
+    await store.payBill(id, DEC, TODAY)
+    await store.change(edit((await rows())[0], fields), TODAY)
+    const [moved] = await rows()
+    expect(moved).toMatchObject(fields)
+    await store.payBill(id, DEC, TODAY)
+    expect((await rows()).find((m) => m.id === moved.id)).toEqual(moved)
+    expect((await rows()).filter((m) => m.id !== moved.id)).toMatchObject([{ id: `pay:${rent.id}:2026-12:2`, from: rent.id, amount: rest, date: TODAY }])
+    expect((await rentOn(TODAY)).billStatus).toBe('paid')
+  })
+
+  it('refuses an envelope that is not a bill, and one that is archived', async () => {
+    await withEnvelopes()
+    expect(await rejection(store.payBill(groceries.id as EnvelopeId, DEC, TODAY))).toEqual({ reason: 'not-a-bill', id: groceries.id })
+    await store.archiveEnvelope(id, TODAY, newMovementId())
+    expect(await rejection(store.payBill(id, DEC, TODAY))).toEqual({ reason: 'archived-envelope', id })
+  })
+})
+
+describe('skipBill', () => {
+  const id = rent.id as EnvelopeId
+  const DEC = '2026-12' as MonthKey
+  const JAN_3 = '2027-01-03' as LocalDate
+  const stored = async () => (await store.load()).envelopes.find((e) => e.id === id)!
+  const rentOn = async (today: LocalDate) => deriveBudget(await store.load(), today).envelope(id) as FixedView
+
+  it('says a bill was not owed and takes it back, the same however often it runs', async () => {
+    await withEnvelopes()
+    const before = await stored()
+    expect((await rentOn(JAN_3)).missed?.owed).toBe(70142)
+    await store.skipBill(id, DEC, true)
+    await store.skipBill(id, DEC, true)
+    expect(await stored()).toEqual({ ...before, skippedBills: [DEC] })
+    expect(await rentOn(JAN_3)).toMatchObject({ missed: null, skipped: { month: DEC, owed: 70142 }, needed: 70142 })
+    await store.skipBill(id, DEC, false)
+    expect((await rentOn(JAN_3)).missed?.month).toBe(DEC)
+    expect(await rejection(store.skipBill(groceries.id as EnvelopeId, DEC, true))).toEqual({ reason: 'not-a-bill', id: groceries.id })
+  })
+
+  it('is kept by an edit, archiving, bringing back, a new order, and a backup and restore', async () => {
+    await withEnvelopes()
+    await store.skipBill(id, DEC, true)
+    await store.saveEnvelope({ ...rent, name: 'the flat' }, JAN_3)
+    await store.archiveEnvelope(id, JAN_3, newMovementId())
+    await store.bringBackEnvelope(id)
+    await store.moveEnvelope(id, 0)
+    expect(await stored()).toMatchObject({ name: 'the flat', skippedBills: [DEC] })
+    const backup = JSON.parse(JSON.stringify(await store.exportBackup())) as Backup
+    expect(backup.schema).toBe(2)
+    await store.skipBill(id, DEC, false)
+    await store.restoreBackup(backup)
+    expect(await store.exportBackup()).toEqual(backup)
+    expect((await rentOn(JAN_3)).skipped?.month).toBe(DEC)
+  })
+})
+
+describe('editing a bill after its month is over', () => {
+  const id = rent.id as EnvelopeId
+  const JAN_3 = '2027-01-03' as LocalDate
+  const FEB_3 = '2027-02-03' as LocalDate
+  const missedOn = async (today: LocalDate) => (deriveBudget(await store.load(), today).envelope(id) as FixedView).missed
+
+  it("a higher rent from january doesn't make december's, paid in full, look unpaid", async () => {
+    await withEnvelopes()
+    await store.payBill(id, '2026-12' as MonthKey, TODAY)
+    await store.saveEnvelope({ ...rent, bill: $(75000) } as EnvelopeDraft, JAN_3)
+    expect(await missedOn(JAN_3)).toBeNull()
+    expect(await missedOn(FEB_3)).toMatchObject({ month: '2027-01', owed: 75000 })
+  })
+
+  it("a later due day doesn't invent a bill for the month the envelope was made in", async () => {
+    await store.saveEnvelope({ ...rent, dueDay: 5 } as EnvelopeDraft, TODAY)
+    await store.saveEnvelope({ ...rent, dueDay: 20 } as EnvelopeDraft, JAN_3)
+    expect(await missedOn(JAN_3)).toBeNull()
+  })
+
+  it('one that is unpaid stays unpaid', async () => {
+    await withEnvelopes()
+    await store.saveEnvelope({ ...rent, name: 'the flat' }, JAN_3)
+    expect(await missedOn(JAN_3)).toMatchObject({ month: '2026-12', owed: 70142 })
   })
 })
 
