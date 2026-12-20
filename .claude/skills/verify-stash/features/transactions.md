@@ -29,7 +29,7 @@ Preconditions:
 
 - **List.** Run `npm run verify -s -- run .claude/skills/verify-stash/journeys/transactions.mjs` (about two minutes). The rows' names, in order, are one sentence each, such as `put $850.00 into 3 envelopes` and `spent $9.50 from groceries, dated dec 18`.
 - **Each kind.** The expense changes amount, envelope and note at once; the move its other end; the income drops to $800 (`ready to stuff is $90.00 short`); the scheduled one moves to today; the stuffing loses an envelope and raises another. Each is undone, then deleted with a double tap and undone with a double tap. After every step the envelopes tab adds up.
-- **Part of a stuffing.** In dialog `groceries` the row ends `$200.00 of it into groceries` and opens dialog `edit stuffing` on that amount. Saving comes back to `groceries`, with focus on the row.
+- **Part of a stuffing.** In dialog `groceries` the row ends `$200.00 of it into groceries` and opens dialog `edit stuffing` on that amount. Saving comes back to `groceries`, with focus on the row. Deleting from there keeps the sheet open, with undo at its bottom.
 - **Archived.** With gym archived, its expense has no field and no delete. The stuffing lists it under `archived, so it stays`; the other amounts can change, and delete waits for `bring back gym`. Bringing it back unlocks both.
 - **Two tabs.** A save in one tab makes the other say `this changed in another tab`, with `show it`. An edit and a delete pressed together end with one done and the other refused. A stuffing deleted in one tab cannot be saved in the other.
 - **Long.** 51 one-cent expenses over three days fill the first page. `show earlier` adds the rest and focuses the first new row. In the envelope the list stays open after looking at an entry.

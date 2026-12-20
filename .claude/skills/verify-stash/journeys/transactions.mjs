@@ -8,7 +8,7 @@ export const meta = { mode: 'preview' }
 
 export default async function ({ page, context, url, shot, aria, check, until, log }) {
   const app = driveApp({ page, until }, '2026-12-20T12:00:00')
-  const { top, main, plus, pot, pick, button, card, undoLine, entry } = app
+  const { top, main, plus, pick, button, card, undoLine, entry } = app
   const mainIs = (text) => until(async () => (await main().innerText()) === text, `the button says "${text}"`)
   const focusIs = (start) => until(async () => (await app.focused()).startsWith(start), `focus is on "${start}"`)
   const rows = () => page.getByRole('main').getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
@@ -175,6 +175,15 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await shot('envelope')
   await app.doubleTap(undoLine.last(), 350)
   await until(() => groceries.getByText('$148.40', { exact: true }).isVisible(), 'undo from its sheet')
+  // Deleted from its sheet, it is undone there too.
+  await entry('spent $42.10').click()
+  await app.tick()
+  await app.doubleTap(button('delete', top))
+  await groceries.waitFor()
+  await focusIs('deleted $42.10 from groceries')
+  await until(() => groceries.getByText('$190.50', { exact: true }).isVisible(), 'the sheet stays, $42.10 higher')
+  await app.doubleTap(undoLine.last(), 350)
+  await until(() => groceries.getByText('$148.40', { exact: true }).isVisible(), 'and lower again')
   await button('close', groceries).click()
   await app.closed()
   await app.addsUp('$948.40')
