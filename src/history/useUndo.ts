@@ -2,15 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Budget } from '../budget/derive.ts'
 import { flowOf, type Pot } from '../budget/model.ts'
 import { useCommit } from '../budget/useCommit.ts'
-import type { SavePhase } from '../budget/useSave.ts'
+import { STILL_BEAT, type SavePhase } from '../budget/useSave.ts'
 import { receiptWords, undoneWords } from './words.ts'
-
-/**
- * How long things hold still after an undo. Undoing shows the save before it in the same place, or
- * makes the card taller or shorter, all under the same finger: without this a double tap would take
- * back two saves, or press whatever moved there.
- */
-const UNDONE_BEAT = 700
 
 export type Undo = {
   /** Holds still with the line, for a place that shows more than the line. */
@@ -28,7 +21,7 @@ export type Undo = {
 
 /** `pot`: only offer a save that touches it. `fallback`: the id focus goes to when the line takes its button away. */
 export function useUndo({ pot, fallback }: { pot?: Pot; fallback?: string } = {}): Undo {
-  const { budget, phase, failure, undoable, undo } = useCommit(UNDONE_BEAT)
+  const { budget, phase, failure, undoable, undo } = useCommit(STILL_BEAT)
   const [said, setSaid] = useState('')
   const touching = undoable && (!pot || [...undoable.was, ...undoable.now].some((m) => Object.values(flowOf(m)).includes(pot)))
 

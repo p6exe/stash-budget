@@ -12,6 +12,12 @@ export type SavePhase = 'idle' | 'saving' | 'saved'
  */
 export const SAVED_BEAT = 400
 
+/**
+ * The beat for a save that stays where it is and puts something else under the same finger: the undo
+ * before it, or the next month's bill. Long enough that a slow double tap doesn't press that too.
+ */
+export const STILL_BEAT = 700
+
 export type Save = {
   /**
    * The budget to show. It holds still from the press until the beat is over, so a sheet never

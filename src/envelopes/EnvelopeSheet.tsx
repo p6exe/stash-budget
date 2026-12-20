@@ -1,13 +1,15 @@
 // Tapping a tile opens this: the envelope's balance and status, what can be done with its money,
 // this month, its transactions, its settings, edit and archive.
 import { useId, useState, type ReactNode } from 'react'
+import { addMonths } from '../budget/dates.ts'
 import type { Budget, EnvelopeView } from '../budget/derive.ts'
 import { newMovementId } from '../budget/model.ts'
 import { toCents } from '../budget/money.ts'
 import { rejectionMessage } from '../budget/messages.ts'
 import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
-import { useSave, type Save } from '../budget/useSave.ts'
+import { useCommit, type Commit } from '../budget/useCommit.ts'
+import { STILL_BEAT, useSave, type Save } from '../budget/useSave.ts'
 import { coverStart, type EntryStart } from '../entry/form.ts'
 import { EntryList } from '../history/EntryList.tsx'
 import { SHEET_UNDO_ID } from '../history/rows.ts'
@@ -17,14 +19,17 @@ import { EmptyState } from '../screens/EmptyState.tsx'
 import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets, type SheetProps } from '../shell/sheets.ts'
+import { mainAction, payOffer } from './bill.ts'
+import { BillActions } from './BillActions.tsx'
 import { Bar } from './EnvelopeTile.tsx'
 import { ARRANGE_ID } from './kinds.ts'
-import { ordinal, present, shortDate } from './present.ts'
+import { dateNear, monthName, ordinal, present, shortDate } from './present.ts'
 import styles from './Sheets.module.css'
 
 export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
   const saving = useSave()
-  const { budget } = saving
+  const billing = useCommit(STILL_BEAT)
+  const { budget } = saving.phase === 'idle' ? billing : saving
   const { open } = useSheets()
   const undo = useUndo({ pot: sheet.id })
   const view = budget.envelope(sheet.id)
@@ -53,10 +58,16 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
         <Bar value={p.bar} />
       </div>
 
-      {!envelope.archived && <MoneyActions view={view} budget={budget} />}
+      {!envelope.archived && <MoneyActions view={view} budget={budget} billing={billing} />}
 
       <Rows title="this month">
-        <Row label="carried in" value={budget.format(view.carriedIn)} />
+        {(view.carriedIn !== 0 || view.returned > 0) && (
+          <Row
+            label={`from ${monthName(addMonths(budget.thisMonth, -1))}`}
+            value={budget.format(view.carriedIn)}
+            note={view.returned > 0 ? `${budget.format(view.returned)} went back to ready to stuff on the 1st` : undefined}
+          />
+        )}
         <Row label="added" value={budget.format(view.added)} />
         {movedOut > 0 && <Row label="moved out" value={budget.format(movedOut)} />}
         <Row label="spent" value={budget.format(view.spent)} />
@@ -68,7 +79,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
 
       <Rows title="settings">
         <SettingRows view={view} />
-        <Row label="made" value={shortDate(envelope.createdOn, undefined, { year: envelope.createdOn.slice(0, 4) !== budget.today.slice(0, 4) })} />
+        <Row label="made" value={dateNear(envelope.createdOn, budget.today)} />
       </Rows>
 
       <p className={controls.srOnly} role="status">
@@ -86,11 +97,13 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
 }
 
 /** One accent button at a time: the one that answers what the balance asks for. Stuff is there only while there is money for it, as on the card. */
-function MoneyActions({ view: { envelope, balance }, budget }: { view: EnvelopeView; budget: Budget }) {
+function MoneyActions({ view, budget, billing }: { view: EnvelopeView; budget: Budget; billing: Commit }) {
   const { open } = useSheets()
-  const { id } = envelope
+  const { balance } = view
+  const { id } = view.envelope
   const canStuff = budget.ready.amount > 0
-  const main = balance < 0 ? 'cover' : balance === 0 && canStuff ? 'stuff' : 'expense'
+  const offer = view.kind === 'fixed' ? payOffer(view, budget) : null
+  const main = mainAction(view, offer, canStuff)
   const start = (action: string, start: EntryStart) => ({
     id: `envelope-${action}`,
     className: action === main ? controls.primary : controls.secondary,
@@ -103,6 +116,7 @@ function MoneyActions({ view: { envelope, balance }, budget }: { view: EnvelopeV
           cover {budget.format(toCents(-balance))}
         </button>
       )}
+      {view.kind === 'fixed' && <BillActions view={view} offer={offer} isMain={main === 'pay'} billing={billing} />}
       <div className={styles.trio}>
         <button type="button" aria-haspopup="dialog" {...start('expense', { mode: 'new', kind: 'expense', from: id })}>
           expense

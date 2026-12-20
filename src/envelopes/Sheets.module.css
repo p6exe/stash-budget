@@ -73,6 +73,37 @@
   padding: 0 8px;
 }
 
+.billWords {
+  margin: 0 4px 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Focus lands here only to be read out, and nothing here can be pressed. */
+.billWords:focus {
+  outline: none;
+}
+
+.billWords[data-short='true'] {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.skipped {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.skipped .billWords {
+  margin: 0 4px;
+  text-align: start;
+}
+
 .rows {
   margin-block-start: 24px;
 }

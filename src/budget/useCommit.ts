@@ -8,6 +8,8 @@ import { useSave, type Save } from './useSave.ts'
 export type Commit = Save & {
   /** Saves `change`. An edit or a delete becomes what undo offers. True as save() is. */
   readonly commit: (change: Change) => Promise<boolean>
+  /** commit for a write that makes its own change, such as paying a bill. null changed nothing. */
+  readonly record: (write: () => Promise<Receipt | null>) => Promise<boolean>
   /** What undo would take back. Holds still from the press until the beat is over, as `budget` does. */
   readonly undoable: Receipt | null
   /** Takes `undoable` back. There is no redo: undo then offers the save before it. */
@@ -23,12 +25,13 @@ export function useCommit(beat?: number): Commit {
   const [pressed, setPressed] = useState<Receipt | null>(null)
   const undoable = phase !== 'idle' && pressed ? pressed : undoableOf(budget, correction)
 
-  const commit: Commit['commit'] = (change) =>
+  const record: Commit['record'] = (write) =>
     save(async () => {
       setPressed(null)
-      const receipt = await store.change(change, budget.today)
-      hold(receipt.was.length > 0 ? { receipt, at: Date.now() as Timestamp } : null)
+      const receipt = await write()
+      if (receipt) hold(receipt.was.length > 0 ? { receipt, at: Date.now() as Timestamp } : null)
     })
+  const commit: Commit['commit'] = (change) => record(() => store.change(change, budget.today))
 
   const undo: Commit['undo'] = async () => {
     if (!undoable) return false
@@ -39,5 +42,5 @@ export function useCommit(beat?: number): Commit {
     })
   }
 
-  return { ...saving, commit, undoable, undo }
+  return { ...saving, commit, record, undoable, undo }
 }
