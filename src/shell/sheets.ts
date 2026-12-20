@@ -6,6 +6,7 @@ import { createContext, use, type ComponentType } from 'react'
 import type { EntryId, EnvelopeId } from '../budget/model.ts'
 import type { EntryStart } from '../entry/form.ts'
 import type { FormStart } from '../envelopes/form.ts'
+import type { ListPlace } from '../history/rows.ts'
 
 export type Sheet =
   /** The one entry form: a new expense, move or income, or an old one to edit or delete. */
@@ -38,7 +39,10 @@ export type SheetProps<K extends SheetKind> = {
 /** One component per kind: a kind without an entry fails to compile. Each renders its own SheetDialog. */
 export type SheetRegistry = { readonly [K in SheetKind]: ComponentType<SheetProps<K>> }
 
-export type Sheets = Pick<SheetProps<SheetKind>, 'back' | 'close'> & { readonly open: (sheet: Sheet) => void }
+export type Sheets = Pick<SheetProps<SheetKind>, 'back' | 'close'> & {
+  /** `from` is the part of the page it is opened from, when that is where it should come back to. */
+  readonly open: (sheet: Sheet, from?: ListPlace) => void
+}
 
 export const SheetContext = createContext<Sheets | null>(null)
 
@@ -54,6 +58,8 @@ type Memory = {
 export type Frame = {
   /** Opened from another sheet, so there is one to go back to. */
   readonly nested: boolean
+  /** The list its entry goes back to: the sheet's underneath, or the one on the page it was opened from. */
+  readonly place: ListPlace
   /** What it needs to look as it did once the sheet over it goes away. Read when a sheet opens, never to render from. */
   readonly recall: () => Memory
   readonly remember: (what: Memory) => void

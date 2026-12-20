@@ -40,7 +40,7 @@ export const FORMS: {
 
 /** Where a form starts. Without a kind it is an expense once there is money in envelopes, and income before. */
 export type EntryStart =
-  | { readonly mode: 'new'; readonly kind?: NewKind; readonly from?: Pot; readonly to?: Pot; readonly amount?: Amount }
+  | { readonly mode: 'new'; readonly kind?: NewKind; readonly from?: Pot; readonly to?: Pot; readonly amount?: Amount; readonly date?: LocalDate }
   | { readonly mode: 'edit'; readonly id: EntryId }
 
 /** Moves exactly what `pot` is short of into it: from ready to stuff if that has enough, else the person picks. */
@@ -76,12 +76,12 @@ export function startForm(budget: Budget, start: EntryStart, original: Entry | n
     const pot = (account: typeof from) => (account === READY || isEnvelopeId(account) ? account : null)
     return { id: row.id, kind: original.kind as FormKind, pad: { cents: row.amount, selected: true }, picked: row.date, note: row.note, from: pot(from), to: pot(to), suggested: null }
   }
-  const { kind, from = null, to = null, amount } = start.mode === 'new' ? start : {}
+  const { kind, from = null, to = null, amount, date } = start.mode === 'new' ? start : {}
   return {
     id: newMovementId(),
     kind: kind ?? (budget.everFunded && active.length > 0 ? 'expense' : 'income'),
     pad: { cents: amount ?? ZERO, selected: amount !== undefined },
-    picked: null,
+    picked: date && date !== budget.today ? date : null,
     note: '',
     from,
     to,

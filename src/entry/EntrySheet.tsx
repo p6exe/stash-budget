@@ -43,7 +43,7 @@ function Form({ sheet: { start }, back, close, reload }: SheetProps<'entry'> & {
   const { budget, commit, phase, failure } = saving
   const { open } = useSheets()
   const tab = useTab()
-  const nested = use(FrameContext)?.nested === true
+  const { nested, place } = use(FrameContext)!
   const [original] = useState<Entry | null>(() => (start.mode === 'edit' ? (budget.entry(start.id) ?? null) : null))
   const [form, setForm] = useState<EntryForm>(() => startForm(budget, start, original))
   const [choosing, setChoosing] = useState<Side | null>(null)
@@ -85,12 +85,15 @@ function Form({ sheet: { start }, back, close, reload }: SheetProps<'entry'> & {
   if (reading.locked && original) return <Locked entry={original} by={reading.locked} title={reading.title} {...saving} />
 
   const leave = () => {
-    if (original) return back(entryRowId(original.id))
+    if (original) return back(entryRowId(original.id, place))
     if (nested) return back()
-    // Income is offered to be stuffed, so it goes where the card is. The rest stay on the tab, whose top shows them.
+    const added = entryRowId(entryOf(form.id), place)
+    // Added to the day that is open on the calendar, which stays where it is and shows it.
+    if (place === 'day') return close(added)
+    // Income is offered to be stuffed, so it goes where the card is. The rest stay on the tab, at their row.
     const to = form.kind === 'income' ? 'envelopes' : tab
     selectTab(to)
-    close(to === 'envelopes' ? BUDGET_CARD_ID : entryRowId(entryOf(form.id)))
+    close(to === 'envelopes' ? BUDGET_CARD_ID : added)
   }
   const press = async () => {
     switch (next.do) {

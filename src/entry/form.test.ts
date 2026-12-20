@@ -34,6 +34,13 @@ describe('where a form starts', () => {
     expect(read(several, typed(start(several), 100)).next).toEqual({ do: 'choose', side: 'from', label: 'choose an envelope' })
   })
 
+  it('starts on the day it was opened for, whichever kind it becomes', () => {
+    const on = (date: string) => start(usual(), { mode: 'new', date: d(date) })
+    expect(['expense', 'income'].map((kind) => read(usual(), { ...on('2026-12-24'), kind } as EntryForm).date)).toEqual(['2026-12-24', '2026-12-24'])
+    expect(read(usual(), { ...on('2026-12-18'), kind: 'move' }).date).toBe('2026-12-18')
+    expect(on(TODAY).picked).toBeNull()
+  })
+
   it("keeps its suggestion when another tab spends from somewhere else", () => {
     const saves = [pay(10000), stuffing([[groceries, 1000], [fun, 1000]]), spend(fun, 100)]
     const form = start(ledger(saves))

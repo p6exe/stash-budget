@@ -40,7 +40,7 @@ export function StuffSheet(props: SheetProps<'stuff'>) {
 
 function Planner({ sheet, back, reload }: SheetProps<'stuff'> & { reload: () => void }) {
   const { budget: whole, save, commit, phase, failure } = useCommit()
-  const nested = use(FrameContext)?.nested === true
+  const { nested, place } = use(FrameContext)!
   // One id for this sheet's life, so a double tap or a retry writes the same rows.
   const [entry] = useState(newEntryId)
   const [original] = useState<Stuffing | null>(() => {
@@ -117,7 +117,7 @@ function Planner({ sheet, back, reload }: SheetProps<'stuff'> & { reload: () => 
   const submit = async () => {
     if (!change || blocked) return
     setPressed('save')
-    if (await commit(change)) back(original ? entryRowId(original.id) : BUDGET_CARD_ID)
+    if (await commit(change)) back(original ? entryRowId(original.id, place) : BUDGET_CARD_ID)
   }
   const remove = async () => {
     if (!original || stale || locked.length > 0) return
