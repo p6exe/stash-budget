@@ -50,6 +50,11 @@ export function monthOf(d: LocalDate): MonthKey {
   return d.slice(0, 7) as MonthKey
 }
 
+export function weekdayOf(d: LocalDate): Weekday {
+  const [y, m, day] = fields(d)
+  return new Date(Date.UTC(y, m - 1, day)).getUTCDay() as Weekday
+}
+
 export function firstDayOf(m: MonthKey): LocalDate {
   return `${m}-01` as LocalDate
 }

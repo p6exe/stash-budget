@@ -100,12 +100,16 @@ function savings(view: SavingsView, budget: Context, locale?: string): Parts {
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
 
-function formatDate(date: LocalDate, locale: string | undefined, options: Intl.DateTimeFormatOptions): string {
+/** Any part of a day in the device's own words, lowercased. `to` makes it a range: "dec 3 to 4". */
+export function formatDate(date: LocalDate, locale: string | undefined, options: Intl.DateTimeFormatOptions, to?: LocalDate): string {
   const key = `${locale ?? ''}|${JSON.stringify(options)}`
   let format = dateFormats.get(key)
   if (!format) dateFormats.set(key, (format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })))
-  const [y, m, d] = date.split('-').map(Number)
-  return format.format(new Date(Date.UTC(y, m - 1, d))).toLowerCase()
+  const noon = (day: LocalDate) => {
+    const [y, m, d] = day.split('-').map(Number)
+    return new Date(Date.UTC(y, m - 1, d, 12))
+  }
+  return (to ? format.formatRange(noon(date), noon(to)).replace(/\s*[–-]\s*/, ' to ') : format.format(noon(date))).toLowerCase()
 }
 
 /** "dec 31", or "jun 11, 2027" with the year: the device's short month, lowercased to match the app's voice. */
