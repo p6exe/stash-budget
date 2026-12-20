@@ -39,8 +39,10 @@ export function driveApp({ page, until }, start) {
       await top.getByRole('button', { name: new RegExp(`^${name}, `) }).last().click()
       await pot(side).waitFor()
     }
+    /** The list on overview, which the calendar above it can repeat rows of. */
+    const transactions = p.getByRole('region', { name: 'all transactions', exact: true })
     /** A row of whichever list is in front, by the start of its sentence. */
-    const entry = (words) => top.or(p.getByRole('main')).last().getByRole('button', { name: words }).first()
+    const entry = (words) => top.or(transactions).last().getByRole('button', { name: words }).first()
     const tile = (name) => p.getByRole('button', { name: new RegExp(`^${name},`) })
     return {
       button,
@@ -54,6 +56,7 @@ export function driveApp({ page, until }, start) {
       pot,
       pick,
       entry,
+      transactions,
       kind: (name) => top.getByRole('radiogroup').getByText(name, { exact: true }).click(),
       plus: p.getByRole('navigation').getByRole('button', { name: 'add', exact: true }),
       line: () => top.getByRole('status').first().innerText(),

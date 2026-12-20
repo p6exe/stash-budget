@@ -191,7 +191,7 @@ export default async function ({ page, url, shot, aria, check, until }) {
   await page.getByRole('heading', { name: 'dec 5, 2026', exact: true }).waitFor()
   check(true, "days of last year say the year, this year's don't")
   await shot('overview-years')
-  const rowsInAll = () => page.getByRole('main').getByRole('listitem').count()
+  const rowsInAll = () => app.transactions.getByRole('listitem').count()
   await app.tabTo('envelopes')
   await openTile('rent')
   await rowIs('from december', '$701.42')
@@ -356,7 +356,7 @@ export default async function ({ page, url, shot, aria, check, until }) {
   await rowIs('bill due', 'mar 31')
   await shut()
   await app.tabTo('overview')
-  await page.getByRole('main').getByRole('listitem').first().waitFor()
+  await app.transactions.getByRole('listitem').first().waitFor()
   check((await rowsInAll()) === entries, 'no transaction was invented for what came back')
   await app.tabTo('envelopes')
 

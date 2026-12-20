@@ -1,6 +1,6 @@
 # Transactions
 
-The overview tab lists every entry: scheduled ones first under "scheduled, not counted yet", then by day, newest first. A stuffing is one row. An envelope's sheet and the ready to stuff sheet have the same list with only what touched them, signed for what it did there. Tapping a row opens it for editing with "save changes" and "delete". There is no confirm: a line over the tab bar, or at the bottom of the sheet, says what changed and offers undo. Entries of an archived envelope are shown and cannot change until it is brought back. If another tab changed the entry first, the sheet says so and saves nothing.
+Under the month, the overview tab lists every entry as "all transactions": scheduled ones first under "scheduled, not counted yet", then by day, newest first. A stuffing is one row. An envelope's sheet and the ready to stuff sheet have the same list with only what touched them, signed for what it did there. Tapping a row opens it for editing with "save changes" and "delete". There is no confirm: a line over the tab bar, or at the bottom of the sheet, says what changed and offers undo. Entries of an archived envelope are shown and cannot change until it is brought back. If another tab changed the entry first, the sheet says so and saves nothing.
 
 ## Sub-features
 
@@ -16,7 +16,7 @@ The overview tab lists every entry: scheduled ones first under "scheduled, not c
 
 ## How to get to it (user POV)
 
-- Tap "overview" in the tab bar.
+- Tap "overview" in the tab bar and scroll to "all transactions".
 - Tap an envelope and scroll to "transactions".
 - Tap the amount on the budget card and scroll to "transactions".
 
@@ -37,6 +37,7 @@ Preconditions:
 
 ## Gotchas
 
+- The calendar's panel and upcoming card can show the same rows. Count rows inside region `all transactions`.
 - Which press wins the two-tab race varies, so the journey accepts either and logs which. Over many runs one side may always win; the store tests in `src/budget/` cover both orders.
 - A refund has no screen that makes one, so editing it is proven by unit tests only.
 - Coming back to a list restores focus only for a keyboard, because a tap focuses no button in WebKit. The scroll position comes back either way.

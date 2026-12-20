@@ -11,7 +11,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   const { top, main, plus, pick, button, card, undoLine, entry } = app
   const mainIs = (text) => until(async () => (await main().innerText()) === text, `the button says "${text}"`)
   const focusIs = (start) => until(async () => (await app.focused()).startsWith(start), `focus is on "${start}"`)
-  const rows = () => page.getByRole('main').getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
+  const rows = () => app.transactions.getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
   const topRow = (label) => until(async () => (await rows())[0] === label, `the first row is "${label}"`)
   const offers = (words) => until(() => undoLine.last().getAttribute('aria-label').then((l) => l === `undo: ${words}`), `undo is offered for "${words}"`)
   const amounts = async () => {
@@ -59,7 +59,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await app.tabTo('overview')
   const all = ['scheduled $300.00 for dec 28', "spent $42.10 from groceries, trader joe's", 'moved $40.00 from ready to stuff to gym', 'put $850.00 into 3 envelopes', 'added $1,000.00, payday', 'spent $9.50 from groceries, dated dec 18']
   await until(async () => (await rows()).join('; ') === all.join('; '), `the list reads: ${all.join('; ')}`)
-  const days = await page.getByRole('main').getByRole('heading', { level: 3 }).allInnerTexts()
+  const days = await app.transactions.getByRole('heading', { level: 3 }).allInnerTexts()
   check(days.join() === 'scheduled, not counted yet,today,dec 18', 'under scheduled, today and dec 18')
   await aria('list')
   await shot('list')

@@ -1,12 +1,13 @@
-import type { ComponentType } from 'react'
+import { useState, type ComponentType } from 'react'
 import { BudgetGate } from './budget/BudgetGate.tsx'
+import type { LocalDate } from './budget/dates.ts'
 import { EntrySheet } from './entry/EntrySheet.tsx'
 import { EnvelopeFormSheet } from './envelopes/EnvelopeFormSheet.tsx'
 import { ArrangeSheet } from './envelopes/ArrangeSheet.tsx'
 import { EnvelopeSheet } from './envelopes/EnvelopeSheet.tsx'
 import { EnvelopesScreen } from './envelopes/EnvelopesScreen.tsx'
 import { EmptyState } from './screens/EmptyState.tsx'
-import { OverviewScreen } from './screens/OverviewScreen.tsx'
+import { OverviewScreen, type OverviewProps } from './screens/OverviewScreen.tsx'
 import { SettingsSheet } from './settings/SettingsSheet.tsx'
 import { MoreIcon } from './shell/icons.tsx'
 import { SheetProvider } from './shell/SheetProvider.tsx'
@@ -17,7 +18,7 @@ import { TabBar } from './shell/TabBar.tsx'
 import { useTab, type Tab } from './shell/tabs.ts'
 import styles from './App.module.css'
 
-const SCREENS: Record<Tab, ComponentType> = { envelopes: EnvelopesScreen, overview: OverviewScreen }
+const SCREENS: Record<Tab, ComponentType<OverviewProps>> = { envelopes: EnvelopesScreen, overview: OverviewScreen }
 
 const SHEETS: SheetRegistry = {
   entry: EntrySheet,
@@ -44,6 +45,8 @@ export default function App() {
 function Shell() {
   const tab = useTab()
   const { open } = useSheets()
+  // Here because it is also the day + starts on.
+  const [day, setDay] = useState<LocalDate | null>(null)
   const Screen = SCREENS[tab]
   return (
     <>
@@ -54,9 +57,9 @@ function Shell() {
         </button>
       </header>
       <main className={styles.main} aria-label={tab}>
-        <Screen />
+        <Screen day={day} onDay={setDay} />
       </main>
-      <TabBar active={tab} onAdd={() => open({ kind: 'entry', start: { mode: 'new' } })} />
+      <TabBar active={tab} onAdd={() => (day ? open({ kind: 'entry', start: { mode: 'new', date: day } }, 'day') : open({ kind: 'entry', start: { mode: 'new' } }))} />
     </>
   )
 }

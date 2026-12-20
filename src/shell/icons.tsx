@@ -84,9 +84,27 @@ export const BackIcon = () => (
   </Icon>
 )
 
-export const ForwardIcon = () => (
-  <Icon size={18}>
+export const ForwardIcon = ({ size = 18 }: { size?: number }) => (
+  <Icon size={size}>
     <path d="M9.5 5.5 16 12l-6.5 6.5" />
+  </Icon>
+)
+
+export const ChevronDownIcon = () => (
+  <Icon size={18}>
+    <path d="M5.5 9.5 12 16l6.5-6.5" />
+  </Icon>
+)
+
+export const MoneyInIcon = () => (
+  <Icon size={18}>
+    <path d="M18 6 6 18M6 8.5V18h9.5" />
+  </Icon>
+)
+
+export const MoneyOutIcon = () => (
+  <Icon size={18}>
+    <path d="M6 18 18 6M8.5 6H18v9.5" />
   </Icon>
 )
 

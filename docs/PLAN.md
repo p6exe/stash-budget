@@ -187,45 +187,46 @@ One sheet for expense, move and income, and for editing one later. It opens on e
 - **Choosing an envelope** takes over the sheet: the groups as on the home screen, with the last few used on top once there are nine envelopes.
 - **Editing:** tapping an entry in any list opens it here, with **save changes** and **delete** (no confirm, since undo is right there). An entry of an archived envelope is shown but locked, with **bring back** in its place. If another tab changed it meanwhile, the sheet says so and nothing is overwritten.
 
-### 2d. Overview screen (transactions, then the month calendar)
-
-**The transaction list lives here** (Phase 4): scheduled entries first under "scheduled, not counted yet", then every day, newest first. A stuffing is one row. Tapping a row edits it, and the last change can be undone from a line over the tab bar. It shows whole days up to about 50 entries, then **show earlier**. Phase 7 puts the calendar below above it:
+### 2d. Overview screen (the month, then every transaction)
 
 ```
 ┌─────────────────────────────────┐
-│ december 2026            ‹   ›  │  ← month switcher (also swipe left/right)
+│ december 2026  [today]   ‹   ›  │  ← today: only when another month is shown
 │ ┌──────────────┐┌──────────────┐│
-│ │ [1✓] days    ││ [1•] upcoming││  ← two stat cards, tap to expand
-│ │ spend-free ⌃ ││ transactions⌃││
+│ │ 17 ✓         ││ 4 •          ││  ← two cards, tap to open one at a time
+│ │ spend-free ⌄ ││ upcoming   ⌄ ││
 │ └──────────────┘└──────────────┘│
 │ ┌─────────────────────────────┐ │
-│ │ su mo tu we th fr sa        │ │
-│ │        1  2  3  4  5        │ │  ← past days dimmed
-│ │  6  7  8  9 10 [11✓] 12     │ │  ← ✓ green = spend-free day
-│ │ 13 14 15 16 17  18•  19     │ │  ← • = something scheduled/due
-│ │ 20 21 22 23 [24] 25 26      │ │  ← today = filled accent
-│ │ 27 28 29 30 31              │ │
+│ │ su mo tu we th fr sa        │ │  ← swipe left/right for other months
+│ │       1✓ 2✓ 3  4✓ 5✓        │ │  ← past days dimmed, ✓ = spend-free
+│ │ 6✓ 7✓ 8✓ 9✓ 10✓ 11✓ 12      │ │
+│ │ 13✓ … 18✓•  19✓             │ │  ← • = scheduled or a bill, red when late
+│ │ (20) 21 22 23 [24•] 25 26   │ │  ← today filled, the selected day ringed
+│ │ 27 28• 29 30 31•            │ │
 │ └─────────────────────────────┘ │
-│ december totals                 │
-│ ┌──────────────┬──────────────┐ │
-│ │ ↙ money in   │ ↗ money out  │ │
-│ │ $2,000.00    │ $0.00        │ │
-│ └──────────────┴──────────────┘ │
-│ thu, dec 24              close  │  ← selected-day panel
-│ • groceries  −$42.10            │
-│ • phone bill due  $12.50 [pay]  │
+│ thursday, december 24    close  │  ← the selected day, right under the days
+│ • fun money          −$20.00    │
+│ • phone bill    $12.50  [pay]   │
 │ (or "nothing scheduled")        │
-│ ─ below the panel ─             │
-│ spending by envelope (donut)    │  ← our additions
-│ savings goals progress          │
+│ december totals                 │
+│ ↙ money in     ↗ money out      │
+│ spending by envelope (donut)    │
+│ savings goals                   │
 │ vs last month                   │
+│ all transactions                │
 └─────────────────────────────────┘
 ```
 
-- **Days spend-free** (expanded): a streak count plus a list of the spend-free days. It's a fun motivator. A day is spend-free once it is over and had no expense from a **variable** envelope: paying a bill or adding to savings doesn't break it. The streak counts back from yesterday.
-- **Upcoming transactions** (expanded): fixed-envelope due dates, scheduled transactions and reminders, each with **pay** (records the expense) and **add to calendar**.
-- **Tap a day** to see everything on that day. The **+** button then defaults to that date.
-- **Below the screenshot's content** we add a spending-by-envelope donut, savings goal progress and a "vs last month" comparison.
+- **Months** run from the first one with anything in it to a year ahead. The page shows this month and follows midnight, unless another month was chosen. The week starts on the day from settings.
+- **Spend-free days** (opened): the days as ranges, and the streak. A day is spend-free once it is over and had no expense from a **variable** envelope: paying a bill or adding to savings doesn't break it. The streak counts back from yesterday.
+- **Upcoming** (opened): unpaid bills and scheduled entries of the shown month, by date. Last month has only its missed bill, and older months have nothing.
+- **Pay** is there on this month's bill and last month's missed one. It records the expense in one press, says first if it would overspend, and can be undone from the line over the tab bar. Reminders and **add to calendar** come with Phase 10.
+- **Tap a day** for its bills, scheduled entries and transactions. **+** then starts on that date, and whatever was opened from the panel comes back to it. Tapping the day again, changing month or leaving the tab closes it.
+- **The donut** shows the five biggest envelopes and "other", with the total in the middle. The legend has every amount and share.
+- **Savings goals** are shown with this month only.
+- **Vs last month** compares with the same day of last month, or with the whole of it once the shown month is over. It is left out when the budget started after that day.
+- Anything with nothing to say is left out.
+- **All transactions** (Phase 4): scheduled entries first under "scheduled, not counted yet", then every day, newest first. A stuffing is one row. Tapping a row edits it, and the last change can be undone from a line over the tab bar. It shows whole days up to about 50 entries, then **show earlier**.
 
 ### 2e. Settings (⋯)
 
@@ -391,7 +392,10 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - `isSpendFree(day)` = a finished day, on or after the first movement, with no expense from a variable envelope.
 - `moneyIn` / `moneyOut` = income + refunds / expenses dated in the month, up to today.
 - `savingsNeededPerMonth` = ⌈(goal − balance at month start) ÷ months left⌉, counting this month up to but not including the goal month, at least one. $5,000 by Jun 11 seen in December is $833.34/mo.
-- `upcoming` = scheduled movements, plus each fixed envelope's unpaid bill on its due day (clamped to short months), overdue once the day has passed, starting from its first bill month.
+- `month(m)` = all that the overview shows of a month: its days with their bills and entries, and the four values below. `monthRange` = the months it can show.
+- `upcoming` = the month's scheduled movements, plus each fixed envelope's unpaid bill on its due day (clamped to short months), overdue once the day has passed, starting from its first bill month. Last month has only its missed bill, older months nothing.
+- `spending` = the month's expenses by envelope, biggest first, adding up to `moneyOut`.
+- `monthBefore` = what was spent in the month before, up to the same day while the shown month is this one.
 - `billStatus` = paid (this month's bill is spent) › overdue (due date passed) › funded (balance covers what's owed) › upcoming.
 - `archivePlan(id)` = whether an envelope can be archived and how much it returns to Ready to Stuff.
 
@@ -443,7 +447,7 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 - Month switcher, calendar grid with spend-free ✓, scheduled • and today markers.
 - Spend-free and upcoming stat cards (expandable), money in/out totals, selected-day panel with **pay**.
 - Donut by envelope, savings progress, vs last month.
-- ✅ **Done when:** the overview matches the screenshot and tapping days works.
+- ✅ **Done when:** the overview matches the screenshot and tapping days works. Proven by the verify-stash `calendar` journey in WebKit, light and dark: marks and figures against numbers worked by hand, months by arrow and swipe, adding on a past and a coming day, editing from a day and coming back to it, paying and undoing from the card and the panel with every pay double tapped, last month's missed bill, midnight on the 31st, a reload, an iPhone's insets and a 320px screen. In WebKit the swipe is a mouse drag; the same journey in Chromium uses real touches.
 
 ### Phase 8: Savings envelopes
 - Goal progress, "needs $X/mo", celebration at 100%, savings included in fill to targets.
