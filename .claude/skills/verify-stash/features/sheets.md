@@ -5,7 +5,7 @@ The + button opens the add sheet (see [Income](./income.md) and [Spending](./spe
 ## Sub-features
 
 - `sheet-add` + opens dialog "add income" with focus on the amount.
-- `sheet-settings` the settings button opens dialog "settings" with the budget switch (see [Months](./months.md)) and a placeholder for the rest.
+- `sheet-settings` the settings button opens dialog "settings" with appearance, budget and envelopes sections (see [Appearance](./appearance.md) and [Months](./months.md)).
 - `sheet-dismiss` the close button and Escape close the sheet; a keyboard user's focus returns to the button that opened it.
 - `sheet-single` while a sheet is open the page behind it does not respond, so a second sheet cannot open.
 - `sheet-nested` edit on an envelope's sheet opens with a back arrow; the arrow and Escape come back to the same scroll position and focus; ✕ leaves both.
@@ -25,7 +25,7 @@ Preconditions:
 - **Add sheet.** Run `npm run verify -s -- run .claude/skills/verify-stash/journeys/sheets.mjs`. The journey focuses button `add` and presses Enter, then checks dialog `add income` covers the screen and focus is on its `amount` field.
 - **Single sheet.** With the add sheet open the journey tries to click button `settings` for one second; the click must fail and exactly one `dialog[open]` must exist.
 - **Close.** The journey clicks the sheet's button `close` and checks no dialog is open and focus is back on `add`.
-- **Settings and Escape.** The journey opens button `settings` from the keyboard, checks dialog `settings` and its placeholder, presses Escape, and checks it closed with focus back on `settings`. It then taps `settings` again to prove it reopens.
+- **Settings and Escape.** The journey opens button `settings` from the keyboard, checks dialog `settings` and its appearance heading, presses Escape, and checks it closed with focus back on `settings`. It then taps `settings` again to prove it reopens.
 - **A sheet from a sheet.** With an envelope made, the journey opens its sheet and presses `edit`: one `dialog[open]`, with buttons `back` and `close`. `back` and Escape each return to the envelope's sheet with focus on `edit` and the same scroll position; `close` leaves no dialog and focus on the tile.
 - **Safe area.** With `--safe-top: 59px` simulated, the journey checks the close button starts below 59px and is at least 44×44.
 - **URL and history.** At the end the hash is empty and `history.length` is unchanged.

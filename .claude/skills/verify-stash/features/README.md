@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 8 of docs/PLAN.md are in; Phase 9 (settings and custom palettes) comes next. Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 9 of docs/PLAN.md are in; Phase 10 (reminders) comes next. Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -51,6 +51,7 @@ Keep implementation details out. Name only user paths, stable handles, required 
 - [Months](./months.md) covers the 1st of the month: what carries over, paying and skipping bills, the rollover switch, midnight with the app open, and months away.
 - [Tabs](./tabs.md) covers switching between envelopes and overview, reload and history behavior.
 - [Sheets](./sheets.md) covers the sheets + and ⋯ open: opening, closing, focus and the one-sheet rule.
-- [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.
+- [Color scheme](./color-scheme.md) covers following the phone's light/dark setting with the default palettes.
+- [Appearance](./appearance.md) covers the settings sheet: light or dark over the phone's setting, the palettes and a custom accent for each side, the preview, a restart with no flash, currency, week start and arrange envelopes.
 - [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.
 - [On-device storage](./storage.md) covers the IndexedDB database opening online and offline, and the dev seed staying out of production.

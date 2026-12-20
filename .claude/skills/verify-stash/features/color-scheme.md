@@ -1,6 +1,6 @@
 # Color scheme
 
-Stash follows the phone's appearance setting, live and without a reload. In light mode it uses the rose palette (pink accent on cream); in dark mode the grape palette (purple accent on near-black). The status bar color follows the page background. Phase 9 of docs/PLAN.md adds user-chosen palettes; extend this file with a palette sub-feature then.
+Stash follows the phone's appearance setting, live and without a reload. In light mode it uses the rose palette (pink accent on cream); in dark mode the grape palette (purple accent on near-black). The status bar color follows the page background. These are the defaults, with light or dark set to "match phone"; choosing another mode or palette is covered by [Appearance](./appearance.md).
 
 ## Sub-features
 

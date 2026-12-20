@@ -233,14 +233,11 @@ One sheet for expense, move and income, and for editing one later. It opens on e
 
 ### 2e. Settings (⋯)
 
-Settings opens as a sheet with these sections:
-- **Appearance:** light, dark or follow the phone; palette presets; a custom accent color for each mode; a live preview tile.
-- **Envelopes:** reorder and archived envelopes. The groups are the three envelope kinds, so there is nothing to manage.
-- **Reminders:** default alert time and lead days; manage all reminders.
-- **Budget:** currency (two-decimal currencies only), week start, rollover on or off. A rollover change takes effect next month. The switch ("carry leftovers into next month") is in since Phase 6 and says in words what will happen and from when; switching back in the same month cancels it.
-- **Data:** backup to file, restore, CSV import, delete everything.
-- **Privacy:** PIN lock.
-- **About / install help**
+Settings opens as a sheet with these sections, top to bottom:
+- **Appearance:** "light or dark" as three segments (match phone, the default; light; dark), then a palette for light and a palette for dark as swatch radios (rose, grape, mint, ocean, sunset, mono, custom; rose and grape by default), then a preview: a tile and a button drawn in the light and the dark choice side by side, so the side not on screen can be judged too. Light or dark wins over the phone's setting everywhere, the theme-color included; match phone follows a live switch of the phone with no script. Custom shows a native color picker for that side's accent, and under it, when the color had to move, "made a little darker so it stays readable: #919100" ("lighter" in dark).
+- **Budget:** currency, a select of the two-decimal currencies by name ("US dollar (USD)"), which changes only the symbol and says so ("amounts stay the same, they are not converted."); week starts on sunday or monday, which the calendar follows at once; and the rollover switch ("carry leftovers into next month"), in since Phase 6, which says in words what will happen and from when, takes effect next month, and cancels if switched back in the same month. All three are saved in the settings row, and a failed save puts the control back and says so.
+- **Envelopes:** "arrange envelopes", the same sheet as on the home screen: reorder and archived envelopes. The groups are the three envelope kinds, so there is nothing to manage.
+- One quiet line for what comes later: reminders, backup and restore, and install help. Later phases add **Reminders** (default alert time and lead days, manage all reminders), **Data** (backup to file, restore, CSV import, delete everything), **Privacy** (PIN lock) and **About / install help** as sections.
 
 **How the palette system works:**
 
@@ -251,12 +248,11 @@ palette = {
 }
 ```
 
-- **Presets:** "rose" (pink/cream), "grape" (purple/dark), "mint", "ocean", "sunset" and "mono".
-- **Custom:** the user picks the accent color, and the other shades are **generated from it** (soft tile tint, bar track, glow). That way one color choice always looks good.
-- A **contrast check** warns when text on the accent color would be hard to read, and switches the button text between white and black automatically.
-- Every color is a CSS variable, so changing the palette updates the whole app instantly. The token list and presets live in `src/theme/palette.ts` (above: rose light with grape dark, the default). The build bakes the default palette into `index.html`, so the first paint has the right colors.
-- Body and muted text must reach 4.5:1 on the background and surfaces; the accent is used only for large text, icons and fills, at 3:1 or more. A unit test checks every preset.
-- **Where the choice is stored:** appearance (mode and the preset or custom accent for each mode) lives in `localStorage`, owned by the theme module, not in the Dexie `settings` row. It must be known synchronously before the first paint, which an IndexedDB read can't do. Backup and restore (Phase 11) include it explicitly.
+- **Presets:** "rose" (pink/cream), "grape" (purple/dark), "mint", "ocean", "sunset" and "mono". Each is a full hand-made light and dark pair in `src/theme/palette.ts`.
+- **Custom:** the user picks the accent color for a side, and the rest is **made from it**: the neutrals are the default side's (rose's cream in light, the near-black rose and grape share in dark), accentSoft is the accent laid over the surface at 18% (less, down to 6%, when that is what keeps the rule), and onAccent is white or ink, whichever contrasts more. If the accent misses the rule, its lightness alone moves, half a percent at a time and no further than needed, darker on light and lighter on dark. Black on light and white on dark always pass, so it always ends. A palette that fails is never stored or shown.
+- **The contrast rule** (`CONTRAST_RULE`), for every preset and every custom side: text and muted 4.5:1 on bg and surface, and text on accentSoft; accent 3:1 on bg, surface and accentSoft; onAccent 3:1 on accent (it is only used for large text and glyphs); warn and danger 4.5:1 on bg, surface and accentSoft and 3:1 on line; muted 3:1 on line. Unit tests check every preset and a sweep of custom accents: every 15° of hue at six lightnesses and two saturations, plus black, white, #ffff00 and #0000ff, on both sides.
+- Every color is a CSS variable, so changing the palette updates the whole app instantly. What differs by scheme beyond the palette (a light tile with money in it is tinted, a dark one is not) is a variable too, so a forced mode wins everywhere.
+- **Where the choice is stored:** appearance (mode, and a palette and a custom color for each side) lives in `localStorage` under one versioned key, `stash.appearance`, owned by the theme module, never in the Dexie `settings` row. It must be known synchronously before the first paint, which an IndexedDB read can't do. Beside the choice the app stores the theme it makes: the stylesheet and the two theme-color values. The build bakes the default theme into `index.html`, and a tiny inline script in `<head>`, with no palette logic, copies the stored theme in before the app's script runs, so there is no flash. On start the app recomputes the theme from the stored choice and rewrites it, so an update that changes a preset still lands; anything unreadable or of another version is the default. Another open tab follows through the storage event. Backup and restore (Phase 11) include it explicitly.
 
 ---
 
@@ -461,7 +457,7 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 ### Phase 9: Settings & custom palettes
 - Settings sheet behind ⋯; appearance with all presets, a custom accent color for each mode with generated shades, contrast check and live preview.
 - Currency, week start. (The rollover switch came with Phase 6.)
-- ✅ **Done when:** picking a color changes the whole app instantly and stays after a restart.
+- ✅ **Done when:** picking a color changes the whole app instantly and stays after a restart. Proven by the verify-stash `appearance` journey in WebKit, light and dark: each mode with the phone set the other way, every preset on both sides (logo, +, pill, background and theme-color), a custom accent that has to move and one that doesn't, the preview of the side not on screen, a second tab following, a reload, offline, a full browser restart, and the first paint with the app's script blocked; then currency (symbol only, nothing re-valued) and week start (the calendar at once), arrange envelopes from settings, and a 320px screen. The `color-scheme` journey keeps proving the defaults.
 
 ### Phase 10: Reminders
 - Reminder form (time, repeat, lead days, envelope, amount); fixed envelopes create theirs automatically.
