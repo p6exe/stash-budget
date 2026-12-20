@@ -7,8 +7,8 @@ import { EnvelopeSheet } from './envelopes/EnvelopeSheet.tsx'
 import { EnvelopesScreen } from './envelopes/EnvelopesScreen.tsx'
 import { EmptyState } from './screens/EmptyState.tsx'
 import { OverviewScreen } from './screens/OverviewScreen.tsx'
+import { SettingsSheet } from './settings/SettingsSheet.tsx'
 import { MoreIcon } from './shell/icons.tsx'
-import { SheetDialog } from './shell/SheetDialog.tsx'
 import { SheetProvider } from './shell/SheetProvider.tsx'
 import { useSheets, type SheetRegistry } from './shell/sheets.ts'
 import { ReadySheet } from './stuffing/ReadySheet.tsx'
@@ -19,20 +19,11 @@ import styles from './App.module.css'
 
 const SCREENS: Record<Tab, ComponentType> = { envelopes: EnvelopesScreen, overview: OverviewScreen }
 
-const placeholder = (title: string, art: string, body: string) =>
-  function Placeholder() {
-    return (
-      <SheetDialog title={title}>
-        <EmptyState art={art} body={body} />
-      </SheetDialog>
-    )
-  }
-
 const SHEETS: SheetRegistry = {
   entry: EntrySheet,
   stuff: StuffSheet,
   ready: ReadySheet,
-  settings: placeholder('settings', '⚙️', "for now stash follows your phone's light or dark setting. palettes, currency and backups come later."),
+  settings: SettingsSheet,
   envelope: EnvelopeSheet,
   'envelope-form': EnvelopeFormSheet,
   arrange: ArrangeSheet,
