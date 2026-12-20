@@ -1,6 +1,6 @@
 # Income
 
-The budget card is the first thing on the envelopes tab. It shows what is ready to stuff and says in words how it got there: what came in this month, what was stuffed, what came back, and income still on its way. "+ income" on the card and + in the tab bar both open "add income": an amount typed on the app's own keypad, a date that starts as today, and an optional note. A past date counts at once. A coming date is scheduled: it shows on the card but is not ready until that day. Dates more than a year away are refused in words. After saving, the button says "added ✓" for a moment, the sheet closes and the card has focus. The card's last line names the latest save of the day with an undo button.
+The budget card is the first thing on the envelopes tab. It shows what is ready to stuff and says in words how it got there: what came in this month, what was stuffed, what came back, and income still on its way. "+ income" on the card opens "add income", and so does + in the tab bar until an envelope has had money (after that + opens on expense, with income one tap away in the switcher): an amount typed on the app's own keypad, a date that starts as today, and an optional note. A past date counts at once. A coming date is scheduled: it shows on the card but is not ready until that day. Dates more than a year away are refused in words. After saving, the button says "added ✓" for a moment, the sheet closes and the card has focus. The card's last line names the latest save of the day with an undo button.
 
 ## Sub-features
 
@@ -16,7 +16,7 @@ The budget card is the first thing on the envelopes tab. It shows what is ready 
 ## How to get to it (user POV)
 
 - Open the app and tap "+ income" on the budget card.
-- Tap + in the tab bar, from either tab.
+- Tap + in the tab bar, from either tab, then "income" if the sheet opened on expense.
 - Tap "undo" on the card's last line, on the day of the save.
 
 ## Driving it with verify-stash

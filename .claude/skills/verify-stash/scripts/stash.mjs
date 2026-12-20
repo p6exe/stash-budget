@@ -202,7 +202,7 @@ async function run(args) {
   }
 
   const name = path.basename(journeyPath, path.extname(journeyPath))
-  const dir = path.join(EVIDENCE_DIR, `${stamp()}-${name}-${browserName}`)
+  const dir = path.join(EVIDENCE_DIR, `${stamp()}-${name}-${browserName}-${colorScheme}`)
   fs.mkdirSync(dir, { recursive: true })
   const stepsLog = path.join(dir, 'steps.log')
   const consoleLog = path.join(dir, 'console.log')

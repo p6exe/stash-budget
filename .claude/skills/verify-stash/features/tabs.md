@@ -4,7 +4,7 @@ The floating bar switches between the envelopes and overview screens. The curren
 
 ## Sub-features
 
-- `tabs-switch` tapping overview shows "nothing to show yet" and marks overview current; tapping envelopes switches back.
+- `tabs-switch` on an empty budget tapping overview shows "nothing to show yet" and marks overview current; tapping envelopes switches back.
 - `tabs-reload` a reload keeps the current tab.
 - `tabs-default` the start URL, and any unknown hash, opens envelopes; `#overview` deep-links to overview.
 - `tabs-no-history` switching tabs keeps `history.length` unchanged.

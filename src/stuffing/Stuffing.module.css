@@ -90,6 +90,7 @@ button.readyAmount:active {
 .buttons > * {
   flex: 1;
   min-block-size: 50px;
+  padding-inline: 10px;
 }
 
 /* All stuffed: the amount and + income share a line. */

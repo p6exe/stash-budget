@@ -99,15 +99,15 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 
 **The budget card.** You asked for a card instead of the plain button, and this is it:
 - **When Ready to Stuff is more than $0,** the card leads with the amount and two buttons: **+ income** and **stuff**. The card's border glows softly in the accent color to say "action needed".
-- **One line says where the amount comes from:** "$2,000.00 came in this month, $500.00 stuffed, $40.00 came back". Scheduled income adds "$800.00 more on dec 24". Tapping the amount for a full breakdown comes with the transaction list (Phase 4).
+- **One line says where the amount comes from:** "$2,000.00 came in this month, $500.00 stuffed, $40.00 came back". Scheduled income adds "$800.00 more on dec 24". **Tapping the amount** opens what it is made of this month (ready on the 1st, came in, put in envelopes, came back), which always adds up to it, and every entry that touched it.
 - **When everything is stuffed,** the card shrinks: "$0.00 · all stuffed ✓" beside **+ income**, then the "spent since last stuffed" section.
-- **Before the first income** it says what to do first. **Below $0** it says in words how much more was stuffed than came in.
+- **Before the first income** it says what to do first. **Below $0** it says in words how much more was stuffed than came in, with **take some back** beside **+ income**: a move to Ready to Stuff, filled in with what is short.
 - **Spent since last stuffed** is a bar of variable, fixed and spent, each named with its amount. Savings are left out: putting money away isn't money left to spend.
 - **Stuff** opens the Stuff sheet (2b).
-- **The last line undoes the latest save of the day,** an income or a stuffing, one at a time. It ends at midnight, and it only ever takes back the newest entry.
+- **The last line undoes the latest change of the day,** whatever it was: adding, editing or deleting any entry. It goes back one change at a time and ends at midnight. Edits and deletes can be taken back until the app is closed or reloaded; after that only the newest entry can.
 
 **Envelope tiles**
-- **Tap a tile** to open its detail sheet. It shows the balance, the status in words, the bar, a **stuff** button, this month's numbers (carried in, added, moved out if any, spent), the envelope's settings (target, due date, goal) and **edit** and **archive**. Stuff opens the stuff sheet on this envelope and comes back here. **Expense / Move** buttons and the transaction list join it in Phase 4, so a tap never changes meaning.
+- **Tap a tile** to open its detail sheet. It shows the balance, the status in words, the bar, **expense**, **move** and, while there is money for it, **stuff**, this month's numbers (carried in, added, moved out if any, spent), its transactions (the last five or so, then **show earlier**), its settings (target, due date, goal) and **edit** and **archive**. Every sheet it opens comes back to it, at the same place.
 - **Making one.** Each group ends in its own add tile (**+ new envelope**, **+ new bill**, **+ new savings goal**), so the form never asks for the kind. An empty group shows dashed starter tiles (groceries, eating out, fun money, rent due on the 1st, phone bill, emergency fund); tapping one opens the same form filled in. There's no multi-step setup. A brand-new user sees all three groups and a "no envelopes yet" card with one line of help.
 - **The form** is one sheet for create and edit: emoji, name (up to 30 characters, duplicates allowed), then the kind's fields. Money uses the phone's decimal keyboard and accepts "12", "12.5", "$1,234.56"; it refuses a third decimal, negatives and blanks in words under the field. A bill due after the 28th explains that shorter months use their last day. The kind can't change after creation.
 - **Arrange envelopes**, a button under the groups, lists each group with **move earlier / move later** buttons (no long-press or drag, so it works the same by touch, keyboard and VoiceOver) and the archived envelopes with **bring back**, which puts one last in its group.
@@ -116,7 +116,7 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 - Status at a glance:
   - **Empty ($0):** muted tile with a grey bar, like "Eating Out" in the screenshot.
   - **Low (under 20% left):** the bar turns amber.
-  - **Overspent:** the amount turns red and says "overspent by $X"; a "cover it" chip that pulls money from another envelope comes with moves (Phase 4).
+  - **Overspent:** the amount turns red and says "overspent by $X"; its sheet leads with **cover $X**, a move filled in with what is short: from Ready to Stuff when that has enough, otherwise you pick where from.
   - **Fixed and fully funded:** a small ✓ next to the due date. **Paid** this month and **overdue** show in words too.
   - Every status is in words on the tile and in its VoiceOver name ("rent, $701.42, funded, due dec 31"), never color alone.
 - **Group headers** show each group's total (collapsing them is a later nicety).
@@ -149,9 +149,11 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 - **What you type stays.** Quick fills only change the other amounts, and pressing one twice changes nothing more. **Clear** starts over.
 - **Too much** can be typed but not saved: the total turns red and says "$50.00 more than you have".
 
+- **Editing a stuffing** opens the same sheet with its amounts filled in, without the quick fills. It stays one entry on its own day, an envelope set to $0.00 drops out of it, and **delete** takes back all of it. An envelope archived since keeps its part until it is brought back.
+
 ### 2c. Add sheet (the + button)
 
-Adding income came first, with Phase 5: + opens "add income" with the amount, date, note and keypad below, and no segmented control. Expense and move, the control and the envelope picker join it in Phase 4. This copies the screenshot's flow because it's fast:
+One sheet for expense, move and income, and for editing one later. It opens on expense, or on income until an envelope has had money. This copies the screenshot's flow because it's fast:
 
 ```
 ┌─────────────────────────────────┐
@@ -159,29 +161,34 @@ Adding income came first, with Phase 5: + opens "add income" with the amount, da
 │                                 │
 │            $0.00                │  ← big amount, accent underline
 │                                 │
-│ [today] │ what was it for?      │  ← date chip + note
-│ chosen envelope                 │
 │ ┌─────────────────────────────┐ │
-│ │🛒 groceries        $100.00  │ │  ← tap to choose; shows the balance + bar
+│ │🛒 groceries     $57.90 left │ │  ← tap to choose; the balance after this
+│ │ ▬▬▬▬▬▬▬▬▬▬▬▬                │ │
 │ └─────────────────────────────┘ │
-│        enter an amount          │  ← helper / validation text
-│ [        add transaction        ]│
+│ [today] │ what was it for?      │  ← date chip + note
+│ scheduled. it counts from …     │  ← one line, only when there is something to say
 │ [1] [2] [3]                     │
 │ [4] [5] [6]                     │  ← custom keypad (no phone keyboard popping up)
 │ [7] [8] [9]                     │
 │ [00] [0] [⌫]                    │
+│ [         spend $42.10         ]│  ← or what is missing: "choose an envelope"
 └─────────────────────────────────┘
 ```
 
-- **expense:** amount, date, note, envelope. The envelope's bar shows the balance *after* this expense, live.
-- **move:** amount, **from** envelope → **to** envelope (or to/from Ready to Stuff).
+- **expense:** amount, date, note, envelope. The envelope shows the balance *after* this expense, live. Overspending is allowed and said in words before you save.
+- **move:** amount, **from** envelope → **to** envelope (or to/from Ready to Stuff), both with their balance after it. More than there is is refused, with **move all $X** beside the reason. Choosing the envelope that is already on the other side swaps the two.
+- **Switching kinds** keeps the amount, date, note and envelope.
 - **income:** amount, date and an optional note. It goes straight into Ready to Stuff, then the sheet closes on the budget card, whose **stuff** button is the next step.
 - The keypad types cents automatically: typing `1 2 3 4` shows `$12.34`, and `2 00 00 0` shows `$2,000.00`. Hold ⌫ to clear. There is no done key: the button above or below the keypad says what it does. A hardware keyboard and paste work too.
 - A date more than a year away is refused in words, so a mistyped year can't hide money.
 - Choosing a future date makes an expense or income **scheduled** (it shows as upcoming and starts counting on its day). Moves and stuffing are always today or earlier.
-- **Remembers the last envelope used**, so a second expense takes two taps.
+- **Remembers the last envelope spent from**, so a second expense takes two taps besides the digits. The first takes four.
+- **Choosing an envelope** takes over the sheet: the groups as on the home screen, with the last few used on top once there are nine envelopes.
+- **Editing:** tapping an entry in any list opens it here, with **save changes** and **delete** (no confirm, since undo is right there). An entry of an archived envelope is shown but locked, with **bring back** in its place. If another tab changed it meanwhile, the sheet says so and nothing is overwritten.
 
-### 2d. Overview screen (month calendar)
+### 2d. Overview screen (transactions, then the month calendar)
+
+**The transaction list lives here** (Phase 4): scheduled entries first under "scheduled, not counted yet", then every day, newest first. A stuffing is one row. Tapping a row edits it, and the last change can be undone from a line over the tab bar. It shows whole days up to about 50 entries, then **show earlier**. Phase 7 puts the calendar below above it:
 
 ```
 ┌─────────────────────────────────┐
@@ -363,8 +370,10 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 | refund | outside → envelope | no |
 
 - **Dates** are local calendar days (`'YYYY-MM-DD'`) and months (`'YYYY-MM'`). A movement dated after today is scheduled; nothing stores a status. `recordedAt` only orders movements on the same day.
-- **Entry ids.** One stuffing writes a row per envelope with the ids `<entry>/<envelope>`, and a sheet makes its id when it opens, so a double tap or a retry writes the same rows once.
-- **The ready check** runs inside the write itself: a stuffing that would leave Ready to Stuff below zero, and lower than it was, is refused whole. Two tabs can't spend the same money.
+- **Entry ids.** One stuffing writes a row per envelope with the ids `<entry>/<envelope>`, and a sheet makes its id when it opens, so a double tap or a retry writes the same rows once. A move out of Ready to Stuff is a `stuff` row with a plain id, so it never restarts "since you last stuffed".
+- **One change.** Adding, editing, deleting and undoing are all `store.change({ was, now })`: these rows become those. It goes through only if the stored rows are still exactly `was`, so two tabs can't overwrite each other, and it is all or nothing. The form's live preview asks the same rules.
+- **The money rule.** Income and expenses are facts: always accepted, even below zero, and the screen says what they leave short. Stuffing and moves are plans: one that would leave its source below zero, and lower than it was, is refused whole. Two tabs can't spend the same money. No change may touch an archived envelope's balance.
+- **Undo** is the last change turned round. It is refused only if it would leave a source below zero and below what it held just before that change. An edit keeps the entry's `recordedAt`, so it keeps its place.
 - **Paying a bill** (Phase 7 and 10) writes one expense with the id `pay:<envelope>:<month>`, so tapping pay twice pays once.
 - `lastBackupAt` and the PIN hash arrive with Phase 11.
 
@@ -374,7 +383,8 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - **Rollover** (on by default): leftovers carry into next month, negative ones too. With rollover off, on the 1st a variable envelope's positive leftover returns to Ready to Stuff; an overspent one keeps its negative balance. Fixed and savings envelopes always carry. The setting is a history, so turning it off in March never changes January.
 - `spentSinceLastStuff` = expenses recorded after the latest stuff, split by envelope kind for the stacked bar.
 - `needed` = what an envelope still needs this month: its target, bill or monthly savings, less what was put in (added − moved out). Tiles, the stuff sheet and the quick fills all read this one number.
-- `latest` = the newest entry if it was recorded today: what undo takes back.
+- `latest` = the newest entry if it was recorded today: what undo takes back after a reload. Until then undo remembers the last change itself.
+- `history(pot?)` = every entry, or those that touch one envelope or Ready to Stuff, by day, with scheduled ones apart.
 - `isSpendFree(day)` = a finished day, on or after the first movement, with no expense from a variable envelope.
 - `moneyIn` / `moneyOut` = income + refunds / expenses dated in the month, up to today.
 - `savingsNeededPerMonth` = ⌈(goal − balance at month start) ÷ months left⌉, counting this month up to but not including the goal month, at least one. $5,000 by Jun 11 seen in December is $833.34/mo.
@@ -406,19 +416,20 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 ### Phase 3: Envelopes screen
 - Group sections with totals; variable and fixed tiles in 2 columns; full-width savings tiles; progress bars; empty, low and overspent states.
 - Create and edit an envelope (kind, emoji, name, target, bill amount and due day, goal and date); reorder; archive.
-- ✅ **Done when:** you can rebuild the screenshot's envelope list in the app, and a new envelope is still there after a reload. Proven by the verify-stash `envelopes` journey in WebKit, light and dark: it builds the list through starters, add tiles and the form, edits, arranges, archives and brings back, reloads, watches a second tab follow, and moves the clock so a bill turns overdue. Amounts there stay $0.00. Phase 5's `stuffing` journey shows funded bills and savings progress; low, overspent, paid and goal reached are proven by unit and render tests until Phase 4.
+- ✅ **Done when:** you can rebuild the screenshot's envelope list in the app, and a new envelope is still there after a reload. Proven by the verify-stash `envelopes` journey in WebKit, light and dark: it builds the list through starters, add tiles and the form, edits, arranges, archives and brings back, reloads, watches a second tab follow, and moves the clock so a bill turns overdue. Amounts there stay $0.00. Phase 5's `stuffing` journey shows funded bills and savings progress; Phase 4's `spending` journey shows overspent and paid; low and goal reached are proven by unit and render tests.
 
 ### Phase 4: Spending & moving money (after Phase 5)
 - Expense and move join the + sheet, which Phase 5 built for income: segmented control, envelope picker with a live balance bar, the last envelope remembered. Future-dated expenses → scheduled.
 - The envelope sheet gets expense, move, its history and **cover overspending**.
-- The transaction list, and the breakdown behind the card's amount.
-- ✅ **Done when:** you can log real spending in a few taps, and money flows income → card → envelopes → expenses with every number adding up.
+- Every entry can be edited or deleted, a whole stuffing too, and every change undone.
+- The transaction list on the overview tab, and the breakdown behind the card's amount.
+- ✅ **Done when:** you can log real spending in a few taps, and money flows income → card → envelopes → expenses with every number adding up. Proven by the verify-stash `spending`, `moving` and `transactions` journeys in WebKit, light and dark: after each step Ready to Stuff plus the group totals equal income less expenses. They count the taps for a first and a repeat expense, schedule one and let its day come, overspend and cover it from ready, from another envelope and in two parts, move money every way, edit, delete and undo each kind of entry, double tap every save, and race an edit against a delete from two tabs. Refunds have no screen yet, so editing one is proven by unit tests only, as is the property that no sequence of changes loses a cent.
 
 ### Phase 5: Budget card, income & stuffing (built before Phase 4)
 - Budget card (Ready to Stuff, + income, stuff, income on its way, spent since last stuffed with the stacked bar, undo for the latest save).
 - Add income: the full-screen sheet with a big amount, custom keypad, date chip and note; future dates → scheduled.
 - Stuff sheet with live remaining, **fill to targets**, **like last month**, **split evenly**; the envelope sheet's **stuff** button.
-- ✅ **Done when:** money flows income → card → envelopes and every number adds up. Proven by the verify-stash `income` and `stuffing` journeys in WebKit, light and dark: they add income for today, the past and a coming day, stuff by hand and with each quick fill, run short and over, undo, double tap every save, race two tabs, and check that the card, group headers and tiles add up to what came in. The bar's spent part stays at $0.00 until Phase 4, so it is proven by unit tests.
+- ✅ **Done when:** money flows income → card → envelopes and every number adds up. Proven by the verify-stash `income` and `stuffing` journeys in WebKit, light and dark: they add income for today, the past and a coming day, stuff by hand and with each quick fill, run short and over, undo, double tap every save, race two tabs, and check that the card, group headers and tiles add up to what came in. The bar's spent part is shown by Phase 4's `spending` journey.
 
 ### Phase 6: Months & rollover
 - Month logic, rollover of leftovers, recurring fixed bills resetting each month.
@@ -475,6 +486,8 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 - Should a **credit card** envelope be special? The screenshot uses a variable envelope for it, which works as "money set aside to pay the card". Assumed: no special handling.
 - Should paying a bill or adding to savings break a spend-free day? Assumed: no, only variable-envelope expenses do, and today only counts once it's over.
 - When money is short, who gets it first? Assumed: bills by due date, then variable, then savings.
-- How long should undo last? Assumed: until midnight, and only for the newest entry.
+- How long should undo last? Assumed: until midnight. Anything older can be edited or deleted from its list.
+- Should spending more than an envelope holds be stopped? Assumed: no. It happened, so it is recorded, shown in red and offered to be covered.
+- Can a move be dated ahead? Assumed: no, only income and expenses.
 - With rollover off, should a fixed envelope's surplus also return to Ready to Stuff once the bill is paid? Assumed: no, fixed and savings always carry.
 - Currencies with no decimals (JPY, KRW)? Assumed: not offered, so a currency change never reinterprets stored cents.

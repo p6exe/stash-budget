@@ -66,7 +66,7 @@ export default async function ({ page, context, browser, url, shot, aria, log, c
 
 ## Evidence
 
-Every run writes `.verify/evidence/<YYYYMMDD-HHMMSS>-<journey>-<browser>/` (git-ignored):
+Every run writes `.verify/evidence/<YYYYMMDD-HHMMSS>-<journey>-<browser>-<scheme>/` (git-ignored):
 
 | File | What it proves |
 |---|---|
