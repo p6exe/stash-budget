@@ -3,7 +3,7 @@
 import type { MonthKey } from '../budget/dates.ts'
 import type { Budget, EnvelopeView, FixedView, OwedBill } from '../budget/derive.ts'
 import { toCents } from '../budget/money.ts'
-import { dateNear, monthName } from './present.ts'
+import { dateNear, monthName, shortDate } from './present.ts'
 
 export type PayOffer = {
   readonly month: MonthKey
@@ -31,6 +31,13 @@ export function payOffer({ envelope, balance, missed, payable }: FixedView, { fo
   }
 }
 
+/** Why there is less to pay, or nothing: this month's payment is on its way. null while the offer is about last month's. */
+export function scheduledWords({ scheduled, missed, owed }: FixedView, { format }: Pick<Budget, 'format'>, locale?: string): string | null {
+  if (!scheduled || missed || owed === 0) return null
+  const { amount, count, next } = scheduled
+  return `${format(amount)} is already scheduled${count === 1 ? ' for' : ', the first on'} ${shortDate(next, locale)}.`
+}
+
 export function skippedWords({ month }: OwedBill, locale?: string): string {
   return `${monthName(month, locale)}'s bill isn't counted as owed.`
 }
@@ -42,6 +49,7 @@ export function mainAction(view: EnvelopeView, offer: PayOffer | null, canStuff:
   if (view.balance < 0) return 'cover'
   const isOverdue = view.kind === 'fixed' && view.billStatus === 'overdue'
   if (offer && (offer.late || isOverdue || !offer.short || !canStuff)) return 'pay'
-  if (canStuff && (offer || view.balance === 0)) return 'stuff'
+  const isShort = view.kind === 'fixed' && (view.needed ?? 0) > 0
+  if (canStuff && (offer || isShort || view.balance === 0)) return 'stuff'
   return 'expense'
 }

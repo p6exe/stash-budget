@@ -64,6 +64,21 @@ export default async function ({ page, url, shot, aria, check, until }) {
   await app.spend('32', { from: 'eating out' })
   await addsUp('$5,713.00')
 
+  // Scheduled already: nothing offers to pay it again, until the scheduled one is taken back.
+  await openTile('phone bill')
+  await button('expense', top).click()
+  await app.type(top, '12.50')
+  await top.getByLabel('date').fill('2026-12-18')
+  await app.tick()
+  await button('schedule $12.50', top).click()
+  await app.dialog('phone bill').waitFor()
+  await sheetSays('$12.50 is already scheduled for dec 18.')
+  check(!(await button('mark paid', top).count()), 'a scheduled bill is not offered to be paid again')
+  await shot('already-scheduled')
+  await undoLine.last().click()
+  await button('mark paid', top).waitFor()
+  await shut()
+
   // This month's bill, from its own sheet.
   await openTile('phone bill')
   await sheetSays('spends $12.50 today. phone bill will have $0.00 left.')

@@ -452,6 +452,17 @@ describe('payBill', () => {
     expect(await rows()).toHaveLength(2)
   })
 
+  it('never pays what is already scheduled for this month', async () => {
+    await withEnvelopes()
+    await record(TODAY, expense(rent, 70000, '2026-12-31' as LocalDate))
+    await store.payBill(id, DEC, TODAY)
+    expect((await rows()).find((m) => m.id.startsWith('pay:'))?.amount).toBe(142)
+    expect(await store.payBill(id, DEC, TODAY)).toBeNull()
+    const NEW_YEARS_EVE = '2026-12-31' as LocalDate
+    expect((await rentOn(NEW_YEARS_EVE)).billStatus).toBe('paid')
+    expect((await rentOn(NEW_YEARS_EVE)).spent).toBe(70142)
+  })
+
   it("dates last month's on its due day, so it counts for that month, and this month's on today", async () => {
     await withEnvelopes()
     await store.payBill(id, DEC, JAN_3)

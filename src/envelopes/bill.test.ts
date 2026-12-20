@@ -3,7 +3,7 @@ import { monthOf } from '../budget/dates.ts'
 import type { FixedView } from '../budget/derive.ts'
 import { withSkippedBill, type FixedEnvelope } from '../budget/model.ts'
 import { d, groceries, ledger, pay, rent, spend, stuffing } from '../budget/testLedger.ts'
-import { mainAction, payOffer } from './bill.ts'
+import { mainAction, payOffer, scheduledWords } from './bill.ts'
 
 const home: FixedEnvelope = { ...rent, createdOn: d('2026-12-01') }
 const $700 = stuffing([[home, 70000]])
@@ -28,6 +28,23 @@ describe('paying a bill from its sheet', () => {
     ["this month's once last month's is paid", '2027-01-02', [stuffing([[home, 140000]]), spend(home, 70000, { date: '2026-12-31' })], { offer: { label: 'mark paid', words: 'spends $700.00 today. rent will have $0.00 left.', short: false }, main: 'pay' }],
   ] as const)('%s', (_, today, saves, expected) => {
     expect(shown(today, saves)).toEqual(expected)
+  })
+
+  it.each([
+    ['all of it', '2026-12-20', [$700, spend(home, 70000, { date: '2026-12-31' })], null, '$700.00 is already scheduled for dec 31.'],
+    ['part of it', '2026-12-20', [$700, spend(home, 20000, { date: '2026-12-31' })], 'spends $500.00 today. rent will have $200.00 left.', '$200.00 is already scheduled for dec 31.'],
+    ['in two parts', '2026-12-20', [$700, spend(home, 30000, { date: '2026-12-31' }), spend(home, 40000, { date: '2026-12-24' })], null, '$700.00 is already scheduled, the first on dec 24.'],
+    ['for next month, which is another bill', '2026-12-20', [$700, spend(home, 70000, { date: '2027-01-31' })], 'spends $700.00 today. rent will have $0.00 left.', null],
+    ["this month's, while last month's is asked about", '2027-01-02', [$700, spend(home, 70000, { date: '2027-01-31' })], 'spends $700.00 on dec 31, 2026. rent will have $0.00 left.', null],
+  ] as const)('scheduled already: %s', (_, today, saves, words, scheduled) => {
+    const budget = ledger([pay(300000), ...saves], { envelopes: [groceries, home], today })
+    const view = budget.envelope(home.id) as FixedView
+    expect(payOffer(view, budget, 'en-US')?.words ?? null).toBe(words)
+    expect(scheduledWords(view, budget, 'en-US')).toBe(scheduled)
+  })
+
+  it('a scheduled payment still wants its money put away', () => {
+    expect(shown('2026-12-20', [stuffing([[home, 20000]]), spend(home, 70000, { date: '2026-12-31' })])).toEqual({ offer: null, main: 'stuff' })
   })
 
   it("asks about this month once last month's wasn't owed", () => {

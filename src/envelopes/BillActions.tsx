@@ -7,7 +7,7 @@ import { store } from '../budget/store.ts'
 import type { Commit } from '../budget/useCommit.ts'
 import { SHEET_UNDO_ID } from '../history/rows.ts'
 import controls from '../shell/controls.module.css'
-import { skippedWords, type PayOffer } from './bill.ts'
+import { scheduledWords, skippedWords, type PayOffer } from './bill.ts'
 import { monthName } from './present.ts'
 import styles from './Sheets.module.css'
 
@@ -19,6 +19,7 @@ type Props = { readonly view: FixedView; readonly offer: PayOffer | null; readon
 export function BillActions({ view, offer, isMain, billing: { budget, record, save, phase, failure } }: Props) {
   const { id } = view.envelope
   const { skipped } = view
+  const onItsWay = scheduledWords(view, budget)
   const [pressed, setPressed] = useState<'pay' | 'skip' | 'unskip'>('pay')
   const isSaved = (action: typeof pressed) => phase === 'saved' && pressed === action
 
@@ -55,6 +56,7 @@ export function BillActions({ view, offer, isMain, billing: { budget, record, sa
           </p>
         </>
       )}
+      {onItsWay && <p className={styles.billWords}>{onItsWay}</p>}
       {offer?.late && (
         <button type="button" id="envelope-skip" className={controls.secondary} aria-disabled={phase !== 'idle'} onClick={() => skip(offer.month, true)}>
           {isSaved('skip') ? 'not owed ✓' : "it wasn't owed"}

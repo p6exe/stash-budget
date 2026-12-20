@@ -173,7 +173,12 @@ export type FixedView = ViewCommon & {
   readonly missed: OwedBill | null
   /** The same, once the person said it wasn't owed. It counts for nothing, and can be put back. */
   readonly skipped: OwedBill | null
-  /** What can be paid today, oldest first: `missed`, then this month's bill. */
+  /** Expenses from it still to come this month, earliest first. Their money is spoken for, not yet spent. */
+  readonly scheduled: { readonly amount: Cents; readonly count: number; readonly next: LocalDate } | null
+  /**
+   * What can be paid today, oldest first: `missed`, then this month's bill less what is already
+   * scheduled for it, so marking it paid never pays it twice.
+   */
   readonly payable: readonly OwedBill[]
   /** The bill it is working toward: this month's due date, or the first one when billing starts next month. */
   readonly due: LocalDate
@@ -313,8 +318,10 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     return walkTo(month)?.envelopes.get(id) ?? empty
   }
 
+  const scheduledFrom = (id: EnvelopeId, month: MonthKey) => scheduled.filter((m) => m.kind === 'expense' && m.from === id && monthOf(m.date) === month)
+
   const views = new Map<EnvelopeId, EnvelopeView>()
-  for (const e of envelopes) views.set(e.id, viewOf(e, now.envelopes.get(e.id)!, last?.envelopes.get(e.id)?.spent ?? ZERO, today))
+  for (const e of envelopes) views.set(e.id, viewOf(e, now.envelopes.get(e.id)!, last?.envelopes.get(e.id)?.spent ?? ZERO, scheduledFrom(e.id, thisMonth), today))
 
   const active = envelopes.filter((e) => !e.archived).sort((a, b) => a.order - b.order)
   const groups = ENVELOPE_KINDS.map((kind) => {
@@ -396,7 +403,8 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     for (const e of active) {
       if (e.kind !== 'fixed' || m < firstBillMonth(e)) continue
       const due = dateIn(m, e.dueDay)
-      const amount = m === thisMonth ? (views.get(e.id) as FixedView).owed : e.bill
+      const owed = m === thisMonth ? (views.get(e.id) as FixedView).owed : e.bill
+      const amount = positivePart(toCents(owed - sum(scheduledFrom(e.id, m).map((s) => s.amount))))
       if (amount > 0) items.push({ kind: 'bill', date: due, envelope: e, amount, overdue: due < today })
     }
     return items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
@@ -463,7 +471,7 @@ function lastBill(envelope: FixedEnvelope, spentLastMonth: Cents, today: LocalDa
   return { month, due: dateIn(month, envelope.dueDay), owed }
 }
 
-function viewOf(envelope: Envelope, m: EnvelopeMonth, spentLastMonth: Cents, today: LocalDate): EnvelopeView {
+function viewOf(envelope: Envelope, m: EnvelopeMonth, spentLastMonth: Cents, coming: readonly Movement[], today: LocalDate): EnvelopeView {
   const available = toCents(positivePart(m.carriedIn) + m.putIn)
   const left = fraction(m.balance, available)
   const status: EnvelopeStatus = m.balance < 0 ? 'overspent' : m.balance === 0 ? 'empty' : left < LOW_FRACTION ? 'low' : 'ok'
@@ -480,11 +488,13 @@ function viewOf(envelope: Envelope, m: EnvelopeMonth, spentLastMonth: Cents, tod
       const unpaid = lastBill(envelope, spentLastMonth, today)
       const isSkipped = unpaid !== null && envelope.skippedBills?.includes(unpaid.month) === true
       const missed = isSkipped ? null : unpaid
-      const payable = [...(missed ? [missed] : []), ...(billMonth === thisMonth && owed > 0 ? [{ month: thisMonth, due, owed }] : [])]
+      const scheduled = coming.length > 0 ? { amount: sum(coming.map((s) => s.amount)), count: coming.length, next: coming[0].date } : null
+      const unscheduled = positivePart(toCents(owed - (scheduled?.amount ?? 0)))
+      const payable = [...(missed ? [missed] : []), ...(billMonth === thisMonth && unscheduled > 0 ? [{ month: thisMonth, due, owed: unscheduled }] : [])]
       const owedInAll = toCents(owed + (missed?.owed ?? 0))
       const needed = positivePart(toCents(owedInAll - m.balance))
       const billStatus: BillStatus = owed === 0 ? 'paid' : due < today ? 'overdue' : m.balance >= owedInAll ? 'funded' : 'upcoming'
-      return { ...common, kind: 'fixed', envelope, due, owed, billStatus, missed, skipped: isSkipped ? unpaid : null, payable, needed, room: needed }
+      return { ...common, kind: 'fixed', envelope, due, owed, billStatus, missed, skipped: isSkipped ? unpaid : null, scheduled, payable, needed, room: needed }
     }
     case 'savings': {
       const monthsLeft = Math.max(1, monthsBetween(monthOf(today), monthOf(envelope.goalDate)))
