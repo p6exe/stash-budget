@@ -244,7 +244,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   const january = await tiles('fixed envelopes')
   log(`jan 19: ${january.join(' | ')}`)
   check(january.includes('phone bill, $0.00, overdue since jan 18, needs $12.50'), 'phone bill is overdue since jan 18')
-  check(january.includes('rent, $0.00, due jan 31, needs $701.42'), 'rent is due jan 31, not overdue')
+  check(january.includes("rent, $0.00, december's bill isn't marked paid, $701.42"), "rent still asks about december's")
   check(await tile('phone bill').getByText('overdue').isVisible(), 'the tile says overdue in words, not only color')
   await aria('overdue')
   // A full-page capture draws the floating bar where the viewport is: put the bills above it.

@@ -1,7 +1,7 @@
 // Feature: sheets (see ../features/sheets.md)
 // + opens the add income sheet and the settings button opens the settings sheet. Each closes by its
 // close button or Escape, focus returns to the opener, and only one sheet is ever open.
-export default async function ({ page, url, shot, aria, check, log }) {
+export default async function ({ page, url, shot, aria, check, until, log }) {
   await page.goto(url)
   const nav = page.getByRole('navigation', { name: 'main' })
   const add = nav.getByRole('button', { name: 'add' })
@@ -71,8 +71,9 @@ export default async function ({ page, url, shot, aria, check, log }) {
   const scrolled = () => envelope.evaluate((el) => Math.max(el.scrollTop, ...[...el.children].map((c) => c.scrollTop)))
   for (const way of ['arrow', 'Escape']) {
     await edit.focus()
+    // WebKit may scroll to what was focused a frame after focus() returns.
+    await until(async () => (await scrolled()) > 0, 'the envelope is scrolled down to edit')
     const before = await scrolled()
-    check(before > 0, `the envelope is scrolled down to edit (${before}px)`)
     await page.keyboard.press('Enter')
     await form.waitFor()
     check((await openDialogs()) === 1, 'still one dialog at a time')

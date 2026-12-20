@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 5 of docs/PLAN.md are in; Phase 6 (months and rollover) comes next. Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 6 of docs/PLAN.md are in; Phase 7 (the overview screen) comes next. Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -46,6 +46,7 @@ Keep implementation details out. Name only user paths, stable handles, required 
 - [Spending](./spending.md) covers the + sheet's expense: tap counts, the envelope picker, overspending, switching kinds, scheduling, and spending from an envelope's sheet.
 - [Moving](./moving.md) covers moves in every direction, covering an overspent envelope, what ready to stuff is made of, and ready below zero.
 - [Transactions](./transactions.md) covers the lists on overview and in an envelope: editing, deleting and undoing every kind of entry, archived envelopes' entries, long lists and two tabs at once.
+- [Months](./months.md) covers the 1st of the month: what carries over, paying and skipping bills, the rollover switch, midnight with the app open, and months away.
 - [Tabs](./tabs.md) covers switching between envelopes and overview, reload and history behavior.
 - [Sheets](./sheets.md) covers the sheets + and ⋯ open: opening, closing, focus and the one-sheet rule.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting.

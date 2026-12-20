@@ -99,7 +99,7 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 
 **The budget card.** You asked for a card instead of the plain button, and this is it:
 - **When Ready to Stuff is more than $0,** the card leads with the amount and two buttons: **+ income** and **stuff**. The card's border glows softly in the accent color to say "action needed".
-- **One line says where the amount comes from:** "$2,000.00 came in this month, $500.00 stuffed, $40.00 came back". Scheduled income adds "$800.00 more on dec 24". **Tapping the amount** opens what it is made of this month (ready on the 1st, came in, put in envelopes, came back), which always adds up to it, and every entry that touched it.
+- **One line says where the amount comes from:** "$2,000.00 came in this month, $500.00 stuffed, $40.00 came back". Scheduled income adds "$800.00 more on dec 24". From the 1st until the month's first stuffing it starts with "it's january. $1,284.00 carried over in your envelopes.", and with rollover off "$45.00 left over from december came back." **Tapping the amount** opens what it is made of this month (ready on the 1st, left over from last month, came in, put in envelopes, came back), which always adds up to it, and every entry that touched it.
 - **When everything is stuffed,** the card shrinks: "$0.00 · all stuffed ✓" beside **+ income**, then the "spent since last stuffed" section.
 - **Before the first income** it says what to do first. **Below $0** it says in words how much more was stuffed than came in, with **take some back** beside **+ income**: a move to Ready to Stuff, filled in with what is short.
 - **Spent since last stuffed** is a bar of variable, fixed and spent, each named with its amount. Savings are left out: putting money away isn't money left to spend.
@@ -107,11 +107,12 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 - **The last line undoes the latest change of the day,** whatever it was: adding, editing or deleting any entry. It goes back one change at a time and ends at midnight. Edits and deletes can be taken back until the app is closed or reloaded; after that only the newest entry can.
 
 **Envelope tiles**
-- **Tap a tile** to open its detail sheet. It shows the balance, the status in words, the bar, **expense**, **move** and, while there is money for it, **stuff**, this month's numbers (carried in, added, moved out if any, spent), its transactions (the last five or so, then **show earlier**), its settings (target, due date, goal) and **edit** and **archive**. Every sheet it opens comes back to it, at the same place.
+- **Tap a tile** to open its detail sheet. It shows the balance, the status in words, the bar, **expense**, **move** and, while there is money for it, **stuff**, this month's numbers ("from december" when something carried in, added, moved out if any, spent), its transactions (the last five or so, then **show earlier**), its settings (target, due date, goal) and **edit** and **archive**. Every sheet it opens comes back to it, at the same place.
 - **Making one.** Each group ends in its own add tile (**+ new envelope**, **+ new bill**, **+ new savings goal**), so the form never asks for the kind. An empty group shows dashed starter tiles (groceries, eating out, fun money, rent due on the 1st, phone bill, emergency fund); tapping one opens the same form filled in. There's no multi-step setup. A brand-new user sees all three groups and a "no envelopes yet" card with one line of help.
 - **The form** is one sheet for create and edit: emoji, name (up to 30 characters, duplicates allowed), then the kind's fields. Money uses the phone's decimal keyboard and accepts "12", "12.5", "$1,234.56"; it refuses a third decimal, negatives and blanks in words under the field. A bill due after the 28th explains that shorter months use their last day. The kind can't change after creation.
 - **Arrange envelopes**, a button under the groups, lists each group with **move earlier / move later** buttons (no long-press or drag, so it works the same by touch, keyboard and VoiceOver) and the archived envelopes with **bring back**, which puts one last in its group.
 - **Archive** hides an envelope and keeps its history. There's no confirm, because bring back undoes it. A positive balance goes back to Ready to Stuff in the same step; archiving is refused, in words, while the envelope is overspent or has scheduled payments.
+- **Paying a bill:** the sheet's **mark paid** spends what is still owed, today, and says what that leaves before it is pressed. Overspending is allowed. If last month's bill was never paid, the tile says "dec unpaid" and the sheet asks about that one first: **mark december paid** (dated on its due day) or **it wasn't owed**. Both can be taken back. Only last month is asked about.
 - **A bill made after its due day** is first due next month, so a new bill is never overdue on the day it's made.
 - Status at a glance:
   - **Empty ($0):** muted tile with a grey bar, like "Eating Out" in the screenshot.
@@ -232,7 +233,7 @@ Settings opens as a sheet with these sections:
 - **Appearance:** light, dark or follow the phone; palette presets; a custom accent color for each mode; a live preview tile.
 - **Envelopes:** reorder and archived envelopes. The groups are the three envelope kinds, so there is nothing to manage.
 - **Reminders:** default alert time and lead days; manage all reminders.
-- **Budget:** currency (two-decimal currencies only), week start, rollover on or off. A rollover change takes effect next month.
+- **Budget:** currency (two-decimal currencies only), week start, rollover on or off. A rollover change takes effect next month. The switch ("carry leftovers into next month") is in since Phase 6 and says in words what will happen and from when; switching back in the same month cancels it.
 - **Data:** backup to file, restore, CSV import, delete everything.
 - **Privacy:** PIN lock.
 - **About / install help**
@@ -348,7 +349,7 @@ settings   { id: 'app', currency, weekStart,
 
 envelopes  { id, kind, name, emoji, order, archived, createdOn,   // createdOn: the day it was made
              monthlyTarget | null,        // kind: 'variable'
-             bill, dueDay,                // kind: 'fixed'
+             bill, dueDay, skippedBills?, // kind: 'fixed'
              goal, goalDate }             // kind: 'savings'
 
 movements  { id, kind, date: '2026-12-11', amount, note, recordedAt, …endpoints }
@@ -374,7 +375,8 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - **One change.** Adding, editing, deleting and undoing are all `store.change({ was, now })`: these rows become those. It goes through only if the stored rows are still exactly `was`, so two tabs can't overwrite each other, and it is all or nothing. The form's live preview asks the same rules.
 - **The money rule.** Income and expenses are facts: always accepted, even below zero, and the screen says what they leave short. Stuffing and moves are plans: one that would leave its source below zero, and lower than it was, is refused whole. Two tabs can't spend the same money. No change may touch an archived envelope's balance.
 - **Undo** is the last change turned round. It is refused only if it would leave a source below zero and below what it held just before that change. An edit keeps the entry's `recordedAt`, so it keeps its place.
-- **Paying a bill** (Phase 7 and 10) writes one expense with the id `pay:<envelope>:<month>`, so tapping pay twice pays once.
+- **Paying a bill** writes one expense with the id `pay:<envelope>:<month>`, so tapping pay twice pays once. This month's is dated today, last month's on its due day. The row can be edited like any other; if it was moved to another month or envelope, paying again writes `pay:<envelope>:<month>:2` beside it.
+- **A bill that wasn't owed** is a month in the fixed envelope's optional `skippedBills`. Older data simply has none, so the schema stays 2. An edit to the bill keeps it, and never makes last month's settled bill look unpaid.
 - `lastBackupAt` and the PIN hash arrive with Phase 11.
 
 **Derived values** are calculated from `(data, today)`, never stored, so they can't drift:
@@ -382,6 +384,7 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - `envelope balance` = carried in + stuffed + moved in + refunds − moved out − spent, over movements dated up to today.
 - **Rollover** (on by default): leftovers carry into next month, negative ones too. With rollover off, on the 1st a variable envelope's positive leftover returns to Ready to Stuff; an overspent one keeps its negative balance. Fixed and savings envelopes always carry. The setting is a history, so turning it off in March never changes January.
 - `spentSinceLastStuff` = expenses recorded after the latest stuff, split by envelope kind for the stacked bar.
+- `missed` = last month's bill, if it was owed and is neither paid nor skipped. It stays owed: `needed`, funded and the quick fills count it on top of this month's.
 - `needed` = what an envelope still needs this month: its target, bill or monthly savings, less what was put in (added − moved out). Tiles, the stuff sheet and the quick fills all read this one number.
 - `latest` = the newest entry if it was recorded today: what undo takes back after a reload. Until then undo remembers the last change itself.
 - `history(pot?)` = every entry, or those that touch one envelope or Ready to Stuff, by day, with scheduled ones apart.
@@ -433,7 +436,8 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 
 ### Phase 6: Months & rollover
 - Month logic, rollover of leftovers, recurring fixed bills resetting each month.
-- ✅ **Done when:** January shows December's leftovers and the new rent due date.
+- Last month's unpaid bill, **mark paid**, the new month's line on the budget card, the rollover switch, and midnight with the app open.
+- ✅ **Done when:** January shows December's leftovers and the new rent due date. Proven by the verify-stash `months` journey in WebKit, light and dark: December's balances carry over midnight with the app open, a half-typed sheet survives it, December's unpaid rent is paid, skipped and undone, rollover is switched off, seen on the 1st and switched on again, and everything adds up after months away.
 
 ### Phase 7: Overview screen
 - Month switcher, calendar grid with spend-free ✓, scheduled • and today markers.
@@ -447,7 +451,7 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 
 ### Phase 9: Settings & custom palettes
 - Settings sheet behind ⋯; appearance with all presets, a custom accent color for each mode with generated shades, contrast check and live preview.
-- Currency, week start, rollover toggle.
+- Currency, week start. (The rollover switch came with Phase 6.)
 - ✅ **Done when:** picking a color changes the whole app instantly and stays after a restart.
 
 ### Phase 10: Reminders
@@ -489,5 +493,5 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 - How long should undo last? Assumed: until midnight. Anything older can be edited or deleted from its list.
 - Should spending more than an envelope holds be stopped? Assumed: no. It happened, so it is recorded, shown in red and offered to be covered.
 - Can a move be dated ahead? Assumed: no, only income and expenses.
-- With rollover off, should a fixed envelope's surplus also return to Ready to Stuff once the bill is paid? Assumed: no, fixed and savings always carry.
+- With rollover off, should a fixed envelope's surplus also return to Ready to Stuff once the bill is paid? Decided: no, fixed and savings always carry, and the switch says so.
 - Currencies with no decimals (JPY, KRW)? Assumed: not offered, so a currency change never reinterprets stored cents.

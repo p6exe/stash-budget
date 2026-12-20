@@ -5,7 +5,7 @@ The + button opens the add sheet (see [Income](./income.md) and [Spending](./spe
 ## Sub-features
 
 - `sheet-add` + opens dialog "add income" with focus on the amount.
-- `sheet-settings` the settings button opens dialog "settings" with its placeholder.
+- `sheet-settings` the settings button opens dialog "settings" with the budget switch (see [Months](./months.md)) and a placeholder for the rest.
 - `sheet-dismiss` the close button and Escape close the sheet; a keyboard user's focus returns to the button that opened it.
 - `sheet-single` while a sheet is open the page behind it does not respond, so a second sheet cannot open.
 - `sheet-nested` edit on an envelope's sheet opens with a back arrow; the arrow and Escape come back to the same scroll position and focus; ✕ leaves both.

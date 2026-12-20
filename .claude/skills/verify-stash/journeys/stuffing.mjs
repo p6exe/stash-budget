@@ -263,7 +263,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   check((await app.focused()) === 'choose some amounts', 'clear moves focus on, since it goes away')
   await fill('like last month')
   await stuff()
-  await app.tileIs('rent', 'rent, $1,402.84, funded, due jan 31')
+  await app.tileIs('rent', "rent, $1,402.84, december's bill isn't marked paid, $701.42")
   await agree('$5,300.00')
 
   // A clock set back can hide a stuffing that counts again tomorrow: the card says so in words.

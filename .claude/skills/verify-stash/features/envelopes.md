@@ -42,7 +42,7 @@ Preconditions:
 - **Archive and bring back.** Tile `fun money` → its sheet says `hides it from your envelopes. its history still counts.` → `archive`: the tile goes, focus lands on button `arrange envelopes · 1 archived`. `bring back fun money` announces `fun money is back, last in variable envelopes`.
 - **Saved.** After a reload the order and names match and groceries still shows `$120.00`.
 - **Second tab.** A second page in the same context shows the fixed order; moving `student loan` earlier in the first page reorders the second without a reload.
-- **Overdue.** The clock moves to Jan 19, 2027 and the page reloads: tile `phone bill, $0.00, overdue since jan 18, needs $12.50` shows the word `overdue`; rent reads `due jan 31`.
+- **Overdue.** The clock moves to Jan 19, 2027 and the page reloads: tile `phone bill, $0.00, overdue since jan 18, needs $12.50` shows the word `overdue`; rent reads `december's bill isn't marked paid, $701.42` (see [Months](./months.md)).
 - **Proof.** `new-user`, `form-errors`, `built`, `arrange` and `overdue` `.aria.txt` files; screenshots `01-new-user.png` through `11-overdue.png`. Run once more with `--color-scheme dark` for the dark screens.
 
 ## Gotchas
