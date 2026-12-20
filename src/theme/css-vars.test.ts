@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME, themeCss } from './palette.ts'
+import { DEFAULT_APPEARANCE, themeFor } from './appearance.ts'
 
 const stylesheets = globSync('src/**/*.css').map((file) => ({
   file,
@@ -9,7 +9,7 @@ const stylesheets = globSync('src/**/*.css').map((file) => ({
 }))
 
 const declared = (css: string) => new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))
-const themeVars = declared(themeCss(DEFAULT_THEME))
+const themeVars = declared(themeFor(DEFAULT_APPEARANCE).css)
 const sheetVars = new Set(stylesheets.flatMap(({ css }) => [...declared(css)]))
 
 describe('stylesheets', () => {

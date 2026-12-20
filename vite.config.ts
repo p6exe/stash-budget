@@ -1,19 +1,20 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
-import { DEFAULT_THEME, themeCss, tokensFor } from './src/theme/palette.ts'
+import { BOOT_SCRIPT, DEFAULT_APPEARANCE, themeFor } from './src/theme/appearance.ts'
 
-const light = tokensFor(DEFAULT_THEME, 'light')
-const dark = tokensFor(DEFAULT_THEME, 'dark')
+const { css, colors } = themeFor(DEFAULT_APPEARANCE)
 
-// Baked into index.html so the first paint, before any script runs, already has the palette.
+// Baked into index.html so the first paint already has the default theme, and the boot script, before
+// the app's script, swaps in a stored one. The boot script expects the light meta first.
 function theme(): Plugin {
   return {
     name: 'stash-theme',
     transformIndexHtml: () => [
-      { tag: 'style', attrs: { id: 'stash-theme' }, children: themeCss(DEFAULT_THEME), injectTo: 'head' },
-      { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: light.bg }, injectTo: 'head' },
-      { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: dark.bg }, injectTo: 'head' },
+      { tag: 'style', attrs: { id: 'stash-theme' }, children: css, injectTo: 'head' },
+      { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: colors[0] }, injectTo: 'head' },
+      { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: colors[1] }, injectTo: 'head' },
+      { tag: 'script', children: BOOT_SCRIPT, injectTo: 'head' },
     ],
   }
 }
@@ -56,8 +57,8 @@ export default defineConfig({
         display: 'standalone',
         start_url: '.',
         // A manifest cannot follow light/dark, so the splash uses the light palette.
-        background_color: light.bg,
-        theme_color: light.bg,
+        background_color: colors[0],
+        theme_color: colors[0],
         // TODO (Phase 11): add 192px and 512px PNG icons and an apple-touch-icon.
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },

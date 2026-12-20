@@ -228,17 +228,10 @@
 
 /* ---- tones: words come from present(); color only repeats them ------------------- */
 
-/* Light mode tints a tile with money in it. Dark keeps the surface and lets the bar speak. */
+/* A tile with money in it: tinted in light, the surface in dark (the theme decides). */
 .tile:is([data-tone='ok'], [data-tone='funded'], [data-tone='paid'], [data-tone='reached']) {
-  --track: var(--surface);
-  background: var(--accent-soft);
-}
-
-@media (prefers-color-scheme: dark) {
-  .tile:is([data-tone='ok'], [data-tone='funded'], [data-tone='paid'], [data-tone='reached']) {
-    --track: var(--line);
-    background: var(--surface);
-  }
+  --track: var(--tile-track);
+  background: var(--tile-fill);
 }
 
 .tile[data-tone='empty'] {
