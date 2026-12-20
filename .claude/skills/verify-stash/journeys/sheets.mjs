@@ -36,7 +36,7 @@ export default async function ({ page, url, shot, aria, check, until, log }) {
   await page.keyboard.press('Enter')
   const settingsSheet = page.getByRole('dialog', { name: 'settings' })
   await settingsSheet.waitFor()
-  check(await settingsSheet.getByText("follows your phone's light or dark setting", { exact: false }).isVisible(), 'settings sheet shows its placeholder')
+  check(await settingsSheet.getByRole('heading', { name: 'appearance' }).isVisible(), 'settings sheet opens on its appearance section')
   await shot('settings-sheet')
   await page.keyboard.press('Escape')
   await settingsSheet.waitFor({ state: 'detached' })

@@ -1,62 +1,117 @@
-import { useId, useState } from 'react'
-import { failureMessage } from '../budget/messages.ts'
+import { useId, type ReactNode } from 'react'
+import type { Weekday } from '../budget/dates.ts'
+import { CURRENCIES, type Currency } from '../budget/money.ts'
 import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
-import { EmptyState } from '../screens/EmptyState.tsx'
 import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
+import { useSheets } from '../shell/sheets.ts'
+import { AppearanceSettings, Segments } from './AppearanceSettings.tsx'
 import { readRollover } from './rollover.ts'
 import styles from './Settings.module.css'
+import { useSettingSave } from './useSettingSave.ts'
+import { CURRENCY_HINT, LATER, currencyName, weekdayName } from './words.ts'
+
+const ARRANGE_FROM_SETTINGS_ID = 'settings-arrange'
+const WEEK_STARTS: readonly Weekday[] = [0, 1]
 
 export function SettingsSheet() {
-  const titleId = useId()
+  const { open } = useSheets()
   return (
     <SheetDialog title="settings">
-      <section aria-labelledby={titleId}>
-        <h3 id={titleId} className={styles.title}>
-          budget
-        </h3>
-        <RolloverSwitch />
-      </section>
-      <EmptyState art="⚙️" body="for now stash follows your phone's light or dark setting. palettes, currency and backups come later." />
+      <Section title="appearance">
+        <AppearanceSettings />
+      </Section>
+      <Section title="budget">
+        <div className={styles.card}>
+          <CurrencySetting />
+          <WeekStartSetting />
+          <RolloverSwitch />
+        </div>
+      </Section>
+      <Section title="envelopes">
+        <button type="button" id={ARRANGE_FROM_SETTINGS_ID} className={styles.row} aria-haspopup="dialog" onClick={() => open({ kind: 'arrange' })}>
+          arrange envelopes
+        </button>
+      </Section>
+      <p className={`${controls.hint} ${styles.later}`}>{LATER}</p>
     </SheetDialog>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId()
+  return (
+    <section aria-labelledby={titleId} className={styles.section}>
+      <h3 id={titleId} className={styles.title}>
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
+function Failure({ failure }: { failure: string | null }) {
+  return (
+    failure && (
+      <p className={controls.failure} role="alert">
+        {failure}
+      </p>
+    )
+  )
+}
+
+function CurrencySetting() {
+  const { settings } = useBudget()
+  const { shown, failure, change } = useSettingSave(settings.currency, store.setCurrency)
+  const fieldId = useId()
+  const hintId = useId()
+  return (
+    <div className={styles.field}>
+      <label htmlFor={fieldId} className={styles.label}>
+        currency
+      </label>
+      <select id={fieldId} className={controls.input} value={shown} aria-describedby={hintId} onChange={(e) => void change(e.target.value as Currency)}>
+        {CURRENCIES.map((currency) => (
+          <option key={currency} value={currency}>
+            {currencyName(currency)}
+          </option>
+        ))}
+      </select>
+      <p id={hintId} className={controls.hint}>
+        {CURRENCY_HINT}
+      </p>
+      <Failure failure={failure} />
+    </div>
+  )
+}
+
+function WeekStartSetting() {
+  const { settings } = useBudget()
+  const { shown, failure, change } = useSettingSave(settings.weekStart, store.setWeekStart)
+  return (
+    <div className={styles.field}>
+      <Segments label="week starts on" name="week-start" options={WEEK_STARTS} value={shown} words={(day) => weekdayName(day)} onChange={(day) => void change(day)} />
+      <Failure failure={failure} />
+    </div>
   )
 }
 
 function RolloverSwitch() {
   const budget = useBudget()
   const { on, words } = readRollover(budget)
-  // Where the thumb was put, until the store says the same: a moment, or never if the save fails.
-  const [wanted, setWanted] = useState<boolean | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
+  const { shown, failure, change } = useSettingSave(on, (to) => store.setRollover(to, budget.today))
   const wordsId = useId()
-  if (wanted === on) setWanted(null)
-
-  const flip = async (to: boolean) => {
-    setWanted(to)
-    setFailure(null)
-    try {
-      await store.setRollover(to, budget.today)
-    } catch (error) {
-      setWanted(null)
-      setFailure(failureMessage(error, budget))
-    }
-  }
-
   return (
-    <div className={styles.card}>
+    <div className={styles.field}>
       <label className={styles.setting}>
         <span>carry leftovers into next month</span>
-        <input type="checkbox" role="switch" className={styles.switch} checked={wanted ?? on} aria-describedby={wordsId} onChange={(e) => void flip(e.target.checked)} />
+        <input type="checkbox" role="switch" className={styles.switch} checked={shown} aria-describedby={wordsId} onChange={(e) => void change(e.target.checked)} />
       </label>
       <p id={wordsId} className={controls.hint} role="status">
         {words}
       </p>
-      {failure && (
-        <p className={controls.failure} role="alert">
-          {failure}
-        </p>
-      )}
+      <Failure failure={failure} />
     </div>
   )
 }
