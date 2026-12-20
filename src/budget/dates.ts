@@ -93,7 +93,8 @@ export function daysOf(m: MonthKey): LocalDate[] {
 /**
  * Today, re-rendering when the day changes. Pure code never reads the clock; this hook is the
  * UI's one reader. iOS freezes timers in a backgrounded Home Screen app, so the midnight timer
- * alone is not enough: the day is also re-read whenever the app comes back to the foreground.
+ * alone is not enough: whenever the app comes back to the foreground the day is read again and the
+ * timer set anew, since a timer that was frozen for hours would go off hours after midnight.
  */
 export function useToday(): LocalDate {
   return useSyncExternalStore(subscribeToday, readToday, readToday)
@@ -106,6 +107,7 @@ function readToday(): LocalDate {
 function subscribeToday(notify: () => void): () => void {
   let timer = 0
   const arm = () => {
+    window.clearTimeout(timer)
     const now = new Date()
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
     timer = window.setTimeout(() => {
@@ -113,12 +115,16 @@ function subscribeToday(notify: () => void): () => void {
       arm()
     }, midnight.getTime() - now.getTime() + 1000)
   }
+  const wake = () => {
+    arm()
+    notify()
+  }
   arm()
-  document.addEventListener('visibilitychange', notify)
-  window.addEventListener('pageshow', notify)
+  document.addEventListener('visibilitychange', wake)
+  window.addEventListener('pageshow', wake)
   return () => {
     window.clearTimeout(timer)
-    document.removeEventListener('visibilitychange', notify)
-    window.removeEventListener('pageshow', notify)
+    document.removeEventListener('visibilitychange', wake)
+    window.removeEventListener('pageshow', wake)
   }
 }
