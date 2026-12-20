@@ -202,10 +202,11 @@
 .tile[data-kind='savings'] {
   min-block-size: 0;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto auto auto auto;
   grid-template-areas:
     'emoji name amount'
     'emoji detail detail'
+    'emoji corner corner'
     'bar bar bar';
   column-gap: 12px;
   row-gap: 4px;
@@ -217,6 +218,12 @@
 
 .tile[data-kind='savings'] .amount {
   align-self: baseline;
+}
+
+/* The pace, on its own line under the goal. */
+.tile[data-kind='savings'] .corner {
+  grid-area: corner;
+  white-space: normal;
 }
 
 /* ---- tones: words come from present(); color only repeats them ------------------- */

@@ -1,5 +1,6 @@
 import { useState, type ComponentType } from 'react'
 import { BudgetGate } from './budget/BudgetGate.tsx'
+import { Celebration } from './celebrate/Celebration.tsx'
 import type { LocalDate } from './budget/dates.ts'
 import { EntrySheet } from './entry/EntrySheet.tsx'
 import { EnvelopeFormSheet } from './envelopes/EnvelopeFormSheet.tsx'
@@ -35,9 +36,11 @@ export default function App() {
   // screen popping in a frame after the header.
   return (
     <BudgetGate failed={<StorageFailed />}>
-      <SheetProvider registry={SHEETS}>
-        <Shell />
-      </SheetProvider>
+      <Celebration>
+        <SheetProvider registry={SHEETS}>
+          <Shell />
+        </SheetProvider>
+      </Celebration>
     </BudgetGate>
   )
 }

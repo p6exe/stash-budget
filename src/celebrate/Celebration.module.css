@@ -1,0 +1,105 @@
+/* The popover covers the screen and lets every tap through to what is under it. */
+.layer {
+  position: fixed;
+  inset: 0;
+  inline-size: auto;
+  block-size: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.layer * {
+  pointer-events: none;
+}
+
+.words {
+  position: absolute;
+  inset-block-start: 36%;
+  inset-inline: 20px;
+  inline-size: fit-content;
+  max-inline-size: 24rem;
+  margin: 0 auto;
+  padding: 12px 18px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 6px 24px var(--shadow);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  animation: arrive 240ms ease-out;
+}
+
+/* Empty, but still there for VoiceOver to hear the words arrive. */
+.words:empty {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+
+.confetti {
+  position: absolute;
+  inset-block-start: calc(36% + 24px);
+  inset-inline-start: 50%;
+}
+
+.piece {
+  /* set inline for each piece */
+  --dx: 0;
+  --dy: 0;
+  --turn: 0deg;
+  --delay: 0ms;
+  --color: var(--accent);
+  position: absolute;
+  inline-size: 8px;
+  block-size: 12px;
+  border-radius: 2px;
+  background: var(--color);
+  opacity: 0;
+  animation: burst 1.5s cubic-bezier(0.15, 0.6, 0.35, 1) var(--delay) forwards;
+}
+
+.piece[data-shape='1'] {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+}
+
+.piece[data-shape='2'] {
+  inline-size: 6px;
+  block-size: 14px;
+}
+
+@keyframes burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--turn));
+  }
+}
+
+/* Words only. */
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+}

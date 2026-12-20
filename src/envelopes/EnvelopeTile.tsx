@@ -32,16 +32,13 @@ export function EnvelopeTile({ view }: { view: EnvelopeView }) {
       {view.kind === 'savings' ? (
         <>
           <Amount p={p} />
+          {p.corner && (
+            <span className={styles.corner}>
+              {p.done && <CheckIcon />}
+              {p.corner}
+            </span>
+          )}
           <span className={styles.detail}>
-            {p.corner && (
-              <>
-                <span className={`${styles.phrase} ${styles.corner}`}>
-                  {p.done && <CheckIcon />}
-                  {p.corner}
-                </span>{' '}
-                ·{' '}
-              </>
-            )}
             {p.detail?.split(' · ').map((part, i) => (
               <span key={i} className={styles.phrase}>
                 {i > 0 && ' · '}
