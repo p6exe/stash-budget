@@ -6,13 +6,15 @@ import { useBudget } from '../budget/useBudget.ts'
 import { EntryRow } from '../history/EntryRow.tsx'
 import history from '../history/History.module.css'
 import type { ListPlace } from '../history/rows.ts'
+import { AlertRow } from '../reminders/AlertRow.tsx'
+import type { ReminderItem } from '../reminders/due.ts'
 import controls from '../shell/controls.module.css'
 import { useSheets } from '../shell/sheets.ts'
 import type { Pay } from './usePay.ts'
 import { billWords } from './words.ts'
 import styles from './Overview.module.css'
 
-type Item = BillItem | { readonly kind: 'scheduled' | 'posted'; readonly entry: Entry }
+type Item = BillItem | ReminderItem | { readonly kind: 'scheduled' | 'posted'; readonly entry: Entry }
 
 export function ItemRows({ items, place, pay, labelledBy }: { items: readonly Item[]; place: ListPlace; pay: Pay; labelledBy: string }) {
   return (
@@ -21,6 +23,10 @@ export function ItemRows({ items, place, pay, labelledBy }: { items: readonly It
         item.kind === 'bill' ? (
           <li key={`${item.envelope.id} ${item.month}`}>
             <BillRow bill={item} place={place} pay={pay} />
+          </li>
+        ) : item.kind === 'reminder' ? (
+          <li key={`${item.reminder.id} ${item.date}`}>
+            <AlertRow item={item} place={place} pay={pay} />
           </li>
         ) : (
           <li key={item.entry.id}>
@@ -39,7 +45,7 @@ function BillRow({ bill, place, pay }: { bill: BillItem; place: ListPlace; pay: 
   const shortId = useId()
   const words = billWords(bill, budget)
   const { id, name, emoji } = bill.envelope
-  const isPressed = pay.isPressed(bill, place)
+  const isPressed = pay.pressedOn(bill, place) !== null
   const isPaid = isPressed && pay.phase === 'saved'
   return (
     <div className={styles.bill} data-overdue={bill.overdue}>

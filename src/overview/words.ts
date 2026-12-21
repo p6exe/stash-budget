@@ -33,20 +33,22 @@ export function blanksBefore(month: MonthKey, weekStart: Weekday): number {
 
 export type DayMarks = { readonly free: boolean; readonly coming: 'overdue' | 'due' | null }
 
-export function dayMarks({ date, state, bills, entries }: DayView, today: LocalDate): DayMarks {
-  const isComing = bills.length > 0 || (date > today && entries.length > 0)
-  return { free: state === 'spend-free', coming: bills.some((b) => b.overdue) ? 'overdue' : isComing ? 'due' : null }
+export function dayMarks({ date, state, bills, entries, reminders }: DayView, today: LocalDate): DayMarks {
+  const isComing = bills.length > 0 || reminders.length > 0 || (date > today && entries.length > 0)
+  const isOverdue = bills.some((b) => b.overdue) || reminders.some((r) => r.overdue)
+  return { free: state === 'spend-free', coming: isOverdue ? 'overdue' : isComing ? 'due' : null }
 }
 
 /** A day's accessible name, which says what its color and marks show: "thursday, december 24, today, phone bill due". */
 export function dayLabel(day: DayView, budget: Context, locale?: string): string {
-  const { date, bills, entries } = day
+  const { date, bills, entries, reminders } = day
   const { today } = budget
   return [
     dayTitle(date, today, locale),
     date === today && 'today',
     dayMarks(day, today).free && 'spend-free',
     ...bills.map((b) => `${b.envelope.name} ${b.overdue ? 'overdue' : 'due'}`),
+    ...reminders.map((r) => `${r.reminder.title} ${r.overdue ? 'late' : 'due'}`),
     ...(date > today ? entries.map((entry) => `${rowWords(entry, budget, undefined, locale).title} scheduled`) : []),
   ]
     .filter(Boolean)

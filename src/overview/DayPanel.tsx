@@ -9,7 +9,7 @@ import type { Pay } from './usePay.ts'
 import { dayTitle, emptyDayWords } from './words.ts'
 import styles from './Overview.module.css'
 
-export function DayPanel({ day: { date, bills, entries }, pay, onClose }: { day: DayView; pay: Pay; onClose: (byKeyboard: boolean) => void }) {
+export function DayPanel({ day: { date, bills, entries, reminders }, pay, onClose }: { day: DayView; pay: Pay; onClose: (byKeyboard: boolean) => void }) {
   const { today } = useBudget()
   const titleId = useId()
   const panel = useRef<HTMLElement>(null)
@@ -19,7 +19,7 @@ export function DayPanel({ day: { date, bills, entries }, pay, onClose }: { day:
     panel.current!.scrollIntoView({ block: 'nearest', behavior: isStill ? 'auto' : 'smooth' })
   }, [date])
 
-  const items = [...bills, ...entries.map((entry) => ({ kind: 'posted' as const, entry }))]
+  const items = [...bills, ...reminders, ...entries.map((entry) => ({ kind: 'posted' as const, entry }))]
   return (
     <section ref={panel} id={DAY_PANEL_ID} tabIndex={-1} aria-labelledby={titleId} className={styles.panel}>
       <div className={styles.panelTop}>

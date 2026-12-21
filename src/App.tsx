@@ -1,5 +1,7 @@
 import { useState, type ComponentType } from 'react'
 import { BudgetGate } from './budget/BudgetGate.tsx'
+import { useBudget } from './budget/useBudget.ts'
+import { useAppBadge } from './reminders/badge.ts'
 import { Celebration } from './celebrate/Celebration.tsx'
 import type { LocalDate } from './budget/dates.ts'
 import { EntrySheet } from './entry/EntrySheet.tsx'
@@ -9,6 +11,8 @@ import { EnvelopeSheet } from './envelopes/EnvelopeSheet.tsx'
 import { EnvelopesScreen } from './envelopes/EnvelopesScreen.tsx'
 import { EmptyState } from './screens/EmptyState.tsx'
 import { OverviewScreen, type OverviewProps } from './screens/OverviewScreen.tsx'
+import { ReminderFormSheet } from './reminders/ReminderFormSheet.tsx'
+import { RemindersSheet } from './reminders/RemindersSheet.tsx'
 import { SettingsSheet } from './settings/SettingsSheet.tsx'
 import { MoreIcon } from './shell/icons.tsx'
 import { SheetProvider } from './shell/SheetProvider.tsx'
@@ -29,6 +33,8 @@ const SHEETS: SheetRegistry = {
   envelope: EnvelopeSheet,
   'envelope-form': EnvelopeFormSheet,
   arrange: ArrangeSheet,
+  reminders: RemindersSheet,
+  'reminder-form': ReminderFormSheet,
 }
 
 export default function App() {
@@ -46,6 +52,8 @@ export default function App() {
 }
 
 function Shell() {
+  const budget = useBudget()
+  useAppBadge(budget.needsYou.length, budget)
   const tab = useTab()
   const { open } = useSheets()
   // Here because it is also the day + starts on.

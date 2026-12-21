@@ -2,7 +2,7 @@
 // no storage, no React. The whole ledger is in memory (a decade of use is ~20k small rows) and
 // every balance is a sum over history, so one pass over it beats per-question queries.
 import { divideUp, formatMoney, fraction, positivePart, sum, toCents, ZERO, type Cents } from './money.ts'
-import { addDays, addMonths, addMonthsToDate, dateIn, daysOf, localDateOf, monthOf, monthsBetween, type LocalDate, type MonthKey } from './dates.ts'
+import { addDays, addMonths, addMonthsToDate, dateIn, daysOf, firstDayOf, localDateOf, monthOf, monthsBetween, type LocalDate, type MonthKey } from './dates.ts'
 import {
   ENVELOPE_KINDS,
   READY,
@@ -31,7 +31,7 @@ import {
   type VariableEnvelope,
 } from './model.ts'
 import { entriesOf, entryFrom, historyOf, newestOf, type Entry, type History } from './entries.ts'
-import { billAlerts, byUrgency, paidThrough, reminderItem, reminderState, type AlertItem, type ReminderState } from '../reminders/due.ts'
+import { billAlerts, byUrgency, owedBetween, paidThrough, reminderItem, reminderState, type AlertItem, type ReminderItem, type ReminderState } from '../reminders/due.ts'
 
 export type Snapshot = {
   readonly settings: Settings
@@ -236,8 +236,8 @@ export type MonthView = {
   /** null for a month to come, and when the budget had not started by the day it would be compared to. */
   readonly monthBefore: MonthBefore | null
   /**
-   * Unpaid bills, overdue ones included, and scheduled entries, by date. Of the months gone by only
-   * last month can have any: its missed bills.
+   * Unpaid bills, overdue ones included, reminders owed and scheduled entries, by date. Of the months
+   * gone by only last month can have bills: its missed ones.
    */
   readonly upcoming: readonly UpcomingItem[]
 }
@@ -264,6 +264,8 @@ export type DayView = {
   readonly bills: readonly BillItem[]
   /** Every entry dated on it, the last one saved first. After today they are scheduled. */
   readonly entries: readonly Entry[]
+  /** Reminders owed on it. */
+  readonly reminders: readonly ReminderItem[]
 }
 
 export type BillItem = {
@@ -277,7 +279,7 @@ export type BillItem = {
   /** What paying it today would leave in the envelope. null when its month hasn't come, so it can't be paid yet. */
   readonly leaves: Cents | null
 }
-export type UpcomingItem = BillItem | { readonly kind: 'scheduled'; readonly date: LocalDate; readonly entry: Entry }
+export type UpcomingItem = BillItem | ReminderItem | { readonly kind: 'scheduled'; readonly date: LocalDate; readonly entry: Entry }
 
 type Flows = { added: number; taken: number; stuffed: number; spent: number }
 type MonthTotals = { readyIn: number; readyOut: number; income: number; deposits: number; refunds: number; expenses: number }
@@ -472,6 +474,8 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     .map((r) => reminderState(r, paid.get(r.id), today))
     .sort((a, b) => Number(a.finished) - Number(b.finished) || (a.next ?? '').localeCompare(b.next ?? '') || a.reminder.title.localeCompare(b.reminder.title))
   const reminderEnvelopes = { envelope: (id: EnvelopeId) => byId.get(id), balance: (id: EnvelopeId) => views.get(id)?.balance ?? ZERO }
+  const remindersIn = (m: MonthKey): ReminderItem[] =>
+    reminders.flatMap((state) => owedBetween(state, firstDayOf(m), dateIn(m, 31)).map((date) => reminderItem(state, date, today, reminderEnvelopes)))
   const needsYou = [
     ...[addMonths(thisMonth, -1), thisMonth].flatMap(billsIn).filter((bill) => billAlerts(bill, today, settings.reminderLead)),
     ...reminders.flatMap((state) => (state.shown ? [reminderItem(state, state.shown, today, reminderEnvelopes)] : [])),
@@ -482,7 +486,8 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     let view = months.get(m)
     if (view) return view
     const bills = billsIn(m)
-    const days = daysOf(m).map((date) => ({ date, state: dayState(date), bills: bills.filter((b) => b.date === date), entries: entriesOn(date) }))
+    const owed = remindersIn(m)
+    const days = daysOf(m).map((date) => ({ date, state: dayState(date), bills: bills.filter((b) => b.date === date), entries: entriesOn(date), reminders: owed.filter((r) => r.date === date) }))
     const coming = days.filter((d) => d.date > today).flatMap((d) => d.entries)
     const bucket = buckets.get(m)
     view = {
@@ -495,7 +500,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
         .filter((s) => s.amount > 0)
         .sort((a, b) => b.amount - a.amount || a.envelope.name.localeCompare(b.envelope.name)),
       monthBefore: monthBefore(m),
-      upcoming: [...bills, ...coming.map((entry) => ({ kind: 'scheduled' as const, date: entry.date, entry }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+      upcoming: [...bills, ...owed, ...coming.map((entry) => ({ kind: 'scheduled' as const, date: entry.date, entry }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
     }
     months.set(m, view)
     return view

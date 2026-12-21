@@ -15,6 +15,8 @@ import { EntryList } from '../history/EntryList.tsx'
 import { SHEET_UNDO_ID } from '../history/rows.ts'
 import { UndoLine } from '../history/UndoLine.tsx'
 import { useUndo } from '../history/useUndo.ts'
+import { AddToCalendar } from '../reminders/AddToCalendar.tsx'
+import { billEvent, fileSlug } from '../reminders/ics.ts'
 import { EmptyState } from '../screens/EmptyState.tsx'
 import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
@@ -59,6 +61,11 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
       </div>
 
       {!envelope.archived && <MoneyActions view={view} budget={budget} billing={billing} />}
+      {view.kind === 'fixed' && !envelope.archived && (
+        <div className={styles.calendar}>
+          <AddToCalendar event={billEvent(view, budget)} slug={`bill-${envelope.id}`} name={fileSlug(`${envelope.name} bill`)} />
+        </div>
+      )}
 
       <Rows title="this month">
         {(view.carriedIn !== 0 || view.returned > 0) && (

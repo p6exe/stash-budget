@@ -49,6 +49,10 @@ export default defineConfig({
       workbox: {
         // The default pattern leaves fonts out, so an offline launch would fall back to system fonts.
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        // "open it directly" puts a calendar file in this cache and goes to its url. Only the cache
+        // answers it, never the app shell.
+        navigateFallbackDenylist: [/\/calendar\//],
+        runtimeCaching: [{ urlPattern: /\/calendar\/[^/]+\.ics$/, handler: 'CacheOnly', options: { cacheName: 'stash-calendar' } }],
       },
       manifest: {
         name: 'Stash: Envelope Budget',

@@ -7,6 +7,7 @@ import type { EntryId, EnvelopeId } from '../budget/model.ts'
 import type { EntryStart } from '../entry/form.ts'
 import type { FormStart } from '../envelopes/form.ts'
 import type { ListPlace } from '../history/rows.ts'
+import type { ReminderStart } from '../reminders/form.ts'
 
 export type Sheet =
   /** The one entry form: a new expense, move or income, or an old one to edit or delete. */
@@ -22,6 +23,10 @@ export type Sheet =
   | { readonly kind: 'envelope-form'; readonly start: FormStart }
   /** Order each group and bring archived envelopes back. */
   | { readonly kind: 'arrange' }
+  /** Every bill's alert and every reminder, and the way to a new one. */
+  | { readonly kind: 'reminders' }
+  /** The one reminder form, new or editing. */
+  | { readonly kind: 'reminder-form'; readonly start: ReminderStart }
 
 export type SheetKind = Sheet['kind']
 

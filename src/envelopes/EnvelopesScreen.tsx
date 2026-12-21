@@ -3,6 +3,7 @@ import type { EnvelopeGroup } from '../budget/derive.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { AddTile, EnvelopeTile, GhostTile } from './EnvelopeTile.tsx'
 import { useSheets } from '../shell/sheets.ts'
+import { NeedsYou } from '../reminders/NeedsYou.tsx'
 import { BudgetCard } from '../stuffing/BudgetCard.tsx'
 import { ARRANGE_ID, KIND_COPY, unusedTemplates } from './kinds.ts'
 import styles from './Envelopes.module.css'
@@ -15,6 +16,7 @@ export function EnvelopesScreen() {
   return (
     <div className={styles.screen}>
       <BudgetCard />
+      <NeedsYou />
       {!started && (
         <div className={styles.intro}>
           <h2 className={styles.introTitle}>no envelopes yet</h2>

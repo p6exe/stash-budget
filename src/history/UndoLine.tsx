@@ -5,7 +5,7 @@ import type { Undo } from './useUndo.ts'
 import { UNDO_ID } from './rows.ts'
 import styles from './History.module.css'
 
-export function UndoLine({ undo: { offers, phase, failure, press }, id = UNDO_ID }: { undo: Undo; id?: string }) {
+export function UndoLine({ undo: { offers, phase, failure, press }, id = UNDO_ID }: { undo: Pick<Undo, 'offers' | 'phase' | 'failure' | 'press'>; id?: string }) {
   return (
     <>
       {offers && (

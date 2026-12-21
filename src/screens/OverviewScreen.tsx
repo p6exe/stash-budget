@@ -13,6 +13,7 @@ import { dayId } from '../overview/ids.ts'
 import { MonthFigures } from '../overview/MonthFigures.tsx'
 import { StatCards } from '../overview/StatCards.tsx'
 import { usePay } from '../overview/usePay.ts'
+import { REMINDER_UNDO_ID, useReminderUndo } from '../reminders/useReminderUndo.ts'
 import overview from '../overview/Overview.module.css'
 import controls from '../shell/controls.module.css'
 import styles from '../history/History.module.css'
@@ -28,6 +29,8 @@ export function OverviewScreen({ day, onDay }: OverviewProps) {
   const { budget } = pay
   const { thisMonth, monthRange } = budget
   const undo = useUndo({ fallback: OVERVIEW_ID })
+  const reminderUndo = useReminderUndo()
+  const isReminderUndo = Boolean(reminderUndo.offers ?? reminderUndo.failure)
   /** null is this month, whichever that is by now. */
   const [chosen, setChosen] = useState<MonthKey | null>(null)
   const [turned, setTurned] = useState<Turn | 0>(0)
@@ -59,7 +62,7 @@ export function OverviewScreen({ day, onDay }: OverviewProps) {
   }
 
   return (
-    <div id={OVERVIEW_ID} tabIndex={-1} className={styles.page} data-undo={undo.shown}>
+    <div id={OVERVIEW_ID} tabIndex={-1} className={styles.page} data-undo={undo.shown || isReminderUndo}>
       <BudgetContext value={budget}>
         <div className={overview.page}>
           <MonthHeader view={view} onTurn={turn} onToday={() => show(thisMonth)} />
@@ -71,9 +74,10 @@ export function OverviewScreen({ day, onDay }: OverviewProps) {
       </BudgetContext>
       {count + scheduled.length === 0 ? <EmptyState art="🧾" title="nothing to show yet" body="income, stuffing and spending you add show up here, newest first." /> : <EntryList title="all transactions" first={50} />}
       {/* It comes up where a pay button can be, so it waits out the second half of a double tap. */}
-      {undo.shown && pay.phase === 'idle' && (
+      {(undo.shown || isReminderUndo) && pay.phase === 'idle' && (
         <div className={styles.floating}>
-          <UndoLine undo={undo} />
+          {undo.shown && <UndoLine undo={undo} />}
+          {isReminderUndo && <UndoLine undo={reminderUndo} id={REMINDER_UNDO_ID} />}
         </div>
       )}
       <p className={controls.srOnly} role="status">

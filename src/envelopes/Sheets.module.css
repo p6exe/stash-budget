@@ -61,6 +61,10 @@
   margin-block-start: 16px;
 }
 
+.calendar {
+  margin-block-start: 12px;
+}
+
 .trio {
   display: grid;
   grid-auto-flow: column;

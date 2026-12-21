@@ -151,3 +151,18 @@ describe('needs you', () => {
     expect(budgetOn('2026-12-18', [paid], { envelopes: [{ ...groceries, archived: true }] }).needsYou).toMatchObject([{ kind: 'reminder', leaves: null }])
   })
 })
+
+describe('the month', () => {
+  it("dots each owed occurrence, folding missed ones, and counts them among what's coming", () => {
+    const weekly = reminder({ start: d('2026-12-04'), repeat: 'weekly' })
+    const b = budgetOn('2026-12-20', [weekly])
+    const days = b.month(b.thisMonth).days.filter((day) => day.reminders.length > 0).map((day) => day.date)
+    expect(days).toEqual(['2026-12-18', '2026-12-25'])
+    expect(b.month(b.thisMonth).upcoming.filter((u) => u.kind === 'reminder').map((u) => [u.date, u.overdue])).toEqual([
+      ['2026-12-18', true],
+      ['2026-12-25', false],
+    ])
+    expect(b.month('2027-01' as never).upcoming).toHaveLength(5)
+    expect(budgetOn('2026-12-20', [{ ...weekly, active: false }]).month(b.thisMonth).upcoming).toEqual([])
+  })
+})
