@@ -38,6 +38,22 @@
   gap: 6px;
 }
 
+/* A narrow row (a 320px phone) keeps the whole title and puts the chips under it. */
+.alertBox {
+  container-type: inline-size;
+}
+
+@container (max-width: 300px) {
+  .alert {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-end: 0;
+  }
+
+  .chips {
+    padding: 0 10px 10px 14px;
+  }
+}
+
 /* ---- the home card ------------------------------------------------------------------ */
 
 .card {
