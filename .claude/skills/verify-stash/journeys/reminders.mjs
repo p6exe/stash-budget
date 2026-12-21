@@ -167,7 +167,7 @@ export default async function ({ page, browser, url, shot, aria, check, log, unt
   await page.reload()
   await needsIs(`${TITLE}, $40.00, 2 days late`, 'phone bill, $12.50, due tomorrow')
 
-  await app.tile('phone bill').last().click()
+  await app.tile('phone bill').click()
   const bill = app.dialog('phone bill')
   await button('add to calendar', bill).click()
   await until(async () => (await shared()).length === 1, "the bill's file went to the share sheet")

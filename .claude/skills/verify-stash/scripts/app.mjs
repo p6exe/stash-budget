@@ -43,7 +43,8 @@ export function driveApp({ page, until }, start) {
     const transactions = p.getByRole('region', { name: 'all transactions', exact: true })
     /** A row of whichever list is in front, by the start of its sentence. */
     const entry = (words) => top.or(transactions).last().getByRole('button', { name: words }).first()
-    const tile = (name) => p.getByRole('button', { name: new RegExp(`^${name},`) })
+    // A tile, not a row naming the same envelope (the "needs you" card has those).
+    const tile = (name) => p.locator('[id^="tile-"]').and(p.getByRole('button', { name: new RegExp(`^${name},`) }))
     return {
       button,
       dialog,
