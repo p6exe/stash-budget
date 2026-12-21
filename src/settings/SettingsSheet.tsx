@@ -7,6 +7,7 @@ import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets } from '../shell/sheets.ts'
 import { AppearanceSettings, Segments } from './AppearanceSettings.tsx'
+import { ReminderSettings } from './ReminderSettings.tsx'
 import { readRollover } from './rollover.ts'
 import styles from './Settings.module.css'
 import { useSettingSave } from './useSettingSave.ts'
@@ -28,6 +29,9 @@ export function SettingsSheet() {
           <WeekStartSetting />
           <RolloverSwitch />
         </div>
+      </Section>
+      <Section title="reminders">
+        <ReminderSettings />
       </Section>
       <Section title="envelopes">
         <button type="button" id={ARRANGE_FROM_SETTINGS_ID} className={styles.row} aria-haspopup="dialog" onClick={() => open({ kind: 'arrange' })}>
