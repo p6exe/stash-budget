@@ -12,6 +12,7 @@ import {
   isBillPayment,
   isEnvelopeId,
   isStuffing,
+  reminderPaymentOf,
   rolloverInto,
   type EntryId,
   type Envelope,
@@ -22,18 +23,23 @@ import {
   type Movement,
   type Pot,
   type Rejection,
+  type Reminder,
+  type ReminderId,
   type SavingsEnvelope,
   type Settings,
   type Timestamp,
   type VariableEnvelope,
 } from './model.ts'
 import { entriesOf, entryFrom, historyOf, newestOf, type Entry, type History } from './entries.ts'
+import { billAlerts, byUrgency, paidThrough, reminderItem, reminderState, type AlertItem, type ReminderState } from '../reminders/due.ts'
 
 export type Snapshot = {
   readonly settings: Settings
   readonly envelopes: readonly Envelope[]
   /** Any order: derive sorts by ledger order (date, recordedAt, id). */
   readonly movements: readonly Movement[]
+  /** Any order. Left out, there are none. */
+  readonly reminders?: readonly Reminder[]
 }
 
 /** The budget as of `today`. Immutable; rebuilt when the data or the day changes. */
@@ -78,6 +84,11 @@ export type Budget = {
   readonly monthRange: { readonly first: MonthKey; readonly last: MonthKey }
   /** Spend-free days in a row, ending yesterday. */
   readonly spendFreeStreak: number
+  /** Every reminder: the ones still to come by their next date, then the finished ones. */
+  readonly reminders: readonly ReminderState[]
+  reminder(id: ReminderId): ReminderState | undefined
+  /** The bills and reminders that alert today, most urgent first. The app icon counts them. */
+  readonly needsYou: readonly AlertItem[]
 }
 
 /** Archiving again is ok and returns nothing. */
@@ -456,6 +467,16 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     return { month: before, spent: sum(spent), until }
   }
 
+  const paid = paidThrough(ledger)
+  const reminders = (snapshot.reminders ?? [])
+    .map((r) => reminderState(r, paid.get(r.id), today))
+    .sort((a, b) => Number(a.finished) - Number(b.finished) || (a.next ?? '').localeCompare(b.next ?? '') || a.reminder.title.localeCompare(b.reminder.title))
+  const reminderEnvelopes = { envelope: (id: EnvelopeId) => byId.get(id), balance: (id: EnvelopeId) => views.get(id)?.balance ?? ZERO }
+  const needsYou = [
+    ...[addMonths(thisMonth, -1), thisMonth].flatMap(billsIn).filter((bill) => billAlerts(bill, today, settings.reminderLead)),
+    ...reminders.flatMap((state) => (state.shown ? [reminderItem(state, state.shown, today, reminderEnvelopes)] : [])),
+  ].sort(byUrgency)
+
   const months = new Map<MonthKey, MonthView>()
   const month = (m: MonthKey): MonthView => {
     let view = months.get(m)
@@ -499,7 +520,7 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
     },
     latest: latestEntry(ledger, today, isActive),
     newestAt: newestOf(ledger)?.recordedAt ?? (0 as Timestamp),
-    lastSpentFrom: newestOf(ledger.filter((m): m is Expense => m.kind === 'expense' && isActive(m.from) && !isBillPayment(m.id)))?.from ?? null,
+    lastSpentFrom: newestOf(ledger.filter((m): m is Expense => m.kind === 'expense' && isActive(m.from) && !isBillPayment(m.id) && !reminderPaymentOf(m.id)))?.from ?? null,
     everFunded: posted.some((m) => isEnvelopeId(flowOf(m).to)),
     balance: (pot) => (pot === READY ? now.ready : (views.get(pot)?.balance ?? ZERO)),
     entry: (id) => entries().find((entry) => entry.id === id),
@@ -517,6 +538,9 @@ export function deriveBudget(snapshot: Snapshot, today: LocalDate): Budget {
       last: [addMonths(thisMonth, 12), ...ledger.slice(-1).map((m) => monthOf(m.date))].reduce((a, b) => (b > a ? b : a)),
     },
     spendFreeStreak,
+    reminders,
+    reminder: (id) => reminders.find((state) => state.reminder.id === id),
+    needsYou,
   }
 }
 

@@ -9,6 +9,8 @@ declare const envelopeIdBrand: unique symbol
 declare const movementIdBrand: unique symbol
 declare const timestampBrand: unique symbol
 declare const entryIdBrand: unique symbol
+declare const reminderIdBrand: unique symbol
+declare const clockTimeBrand: unique symbol
 
 export type EnvelopeId = string & { readonly [envelopeIdBrand]: true }
 export type MovementId = string & { readonly [movementIdBrand]: true }
@@ -17,6 +19,7 @@ export type MovementId = string & { readonly [movementIdBrand]: true }
  * it from a movement's id, so nothing extra is stored and the schema stays at version 2.
  */
 export type EntryId = string & { readonly [entryIdBrand]: true }
+export type ReminderId = string & { readonly [reminderIdBrand]: true }
 /** Epoch milliseconds. Orders movements recorded on the same day, and says which save is the latest. */
 export type Timestamp = number & { readonly [timestampBrand]: true }
 
@@ -36,6 +39,10 @@ export function newEnvelopeId(): EnvelopeId {
 }
 export function newMovementId(): MovementId {
   return uuid() as MovementId
+}
+/** Make one per reminder form opening. */
+export function newReminderId(): ReminderId {
+  return uuid() as ReminderId
 }
 /** Make one per stuff sheet opening: stuffDrafts turns it into one movement id per envelope. */
 export function newEntryId(): EntryId {
@@ -225,6 +232,57 @@ export function isBillPayment(id: MovementId): boolean {
   return id.startsWith('pay:')
 }
 
+// ---- reminders ------------------------------------------------------------------------
+
+export const REPEATS = ['none', 'weekly', 'biweekly', 'monthly', 'yearly'] as const
+export type Repeat = (typeof REPEATS)[number]
+/** How many days before an occurrence it starts to alert. */
+export const LEAD_DAYS = [0, 1, 3, 7] as const
+export type LeadDays = (typeof LEAD_DAYS)[number]
+/** 'HH:MM', 24-hour, on the phone's clock. */
+export type ClockTime = string & { readonly [clockTimeBrand]: true }
+
+export function parseClockTime(text: string): ClockTime | null {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? (text as ClockTime) : null
+}
+
+/**
+ * Something to remember on a date, maybe again and again. Bills are not stored here: every active
+ * fixed envelope has one, derived. `amount` and `envelopeId` are both set or both null, and then it
+ * can be paid, as one expense from that envelope.
+ */
+export type Reminder = {
+  readonly id: ReminderId
+  readonly title: string
+  readonly amount: Amount | null
+  readonly envelopeId: EnvelopeId | null
+  /** The first occurrence. Monthly and yearly ones keep its day, clamped in short months. */
+  readonly start: LocalDate
+  readonly time: ClockTime
+  readonly repeat: Repeat
+  readonly leadDays: LeadDays
+  /** Off: never shown, never counted. */
+  readonly active: boolean
+  /** Marked done up to and including this occurrence. The store owns it. */
+  readonly doneThrough: LocalDate | null
+  /** The day it was made: nothing before it is owed. The store stamps it. */
+  readonly createdOn: LocalDate
+}
+
+/** What the reminder form submits. */
+export type ReminderDraft = Omit<Reminder, 'doneThrough' | 'createdOn'>
+
+/** Paying an occurrence writes this one expense, so a double tap pays once. */
+export function reminderPaymentId(id: ReminderId, occurrence: LocalDate): MovementId {
+  return `remind:${id}:${occurrence}` as MovementId
+}
+
+/** The reminder and occurrence a payment row was written for, edited or not. */
+export function reminderPaymentOf(id: MovementId): { readonly reminder: ReminderId; readonly occurrence: LocalDate } | null {
+  const match = /^remind:(.+):(\d{4}-\d{2}-\d{2})$/.exec(id)
+  return match ? { reminder: match[1] as ReminderId, occurrence: match[2] as LocalDate } : null
+}
+
 // ---- settings -------------------------------------------------------------------------
 
 /** From month `from` on, leftovers carry (on) or variable ones return to ready to stuff (off). */
@@ -235,10 +293,14 @@ export type Settings = {
   readonly weekStart: Weekday
   /** History, oldest first. Empty means on. A toggle takes effect next month, so past months never change. */
   readonly rollover: readonly RolloverChange[]
+  /** When a bill alerts, in the calendar file. Rows from before reminders don't have it: the store reads defaults under them. */
+  readonly reminderTime: ClockTime
+  /** How early bills alert. */
+  readonly reminderLead: LeadDays
 }
 // Appearance is not here: the theme module keeps it in localStorage so first paint knows it.
 
-export const DEFAULT_SETTINGS: Settings = { currency: DEFAULT_CURRENCY, weekStart: 0, rollover: [] }
+export const DEFAULT_SETTINGS: Settings = { currency: DEFAULT_CURRENCY, weekStart: 0, rollover: [], reminderTime: '09:00' as ClockTime, reminderLead: 1 }
 
 /** Whether leftovers carry into month `into` from the month before. */
 export function rolloverInto(rollover: readonly RolloverChange[], into: MonthKey): boolean {
@@ -273,6 +335,13 @@ export type Rejection =
   // An archived envelope takes no new movements, so archiving must not strand money in it.
   | { readonly reason: 'archive-overspent'; readonly id: EnvelopeId; readonly balance: Cents }
   | { readonly reason: 'archive-scheduled'; readonly id: EnvelopeId; readonly count: number }
+  | { readonly reason: 'blank-title' }
+  /** A reminder's amount and envelope go together: both or neither. */
+  | { readonly reason: 'amount-without-envelope' }
+  | { readonly reason: 'envelope-without-amount' }
+  | { readonly reason: 'unknown-reminder'; readonly id: ReminderId }
+  /** Paying needs an envelope and an amount. */
+  | { readonly reason: 'nothing-to-pay'; readonly id: ReminderId }
 
 /** What one row can break by itself. What a change does to the rest of the budget is tryChange's to judge. */
 export function checkMovement(m: MovementDraft, envelopes: ReadonlyMap<EnvelopeId, Envelope>, today: LocalDate): Rejection | null {
@@ -288,5 +357,16 @@ export function checkMovement(m: MovementDraft, envelopes: ReadonlyMap<EnvelopeI
 export function checkEnvelope(draft: EnvelopeDraft, existing: Envelope | undefined): Rejection | null {
   if (draft.name.trim() === '') return { reason: 'blank-name' }
   if (existing && existing.kind !== draft.kind) return { reason: 'kind-change' }
+  return null
+}
+
+export function checkReminder(draft: ReminderDraft, envelopes: ReadonlyMap<EnvelopeId, Envelope>): Rejection | null {
+  if (draft.title.trim() === '') return { reason: 'blank-title' }
+  if (draft.amount !== null && draft.envelopeId === null) return { reason: 'amount-without-envelope' }
+  if (draft.amount === null && draft.envelopeId !== null) return { reason: 'envelope-without-amount' }
+  if (draft.envelopeId === null) return null
+  const envelope = envelopes.get(draft.envelopeId)
+  if (!envelope) return { reason: 'unknown-envelope', id: draft.envelopeId }
+  if (envelope.archived) return { reason: 'archived-envelope', id: draft.envelopeId }
   return null
 }

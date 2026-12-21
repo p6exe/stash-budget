@@ -14,14 +14,18 @@ import {
   newEntryId,
   newEnvelopeId,
   newMovementId,
+  newReminderId,
   stuffDrafts,
   undoing,
+  type ClockTime,
   type EnvelopeDraft,
   type EnvelopeId,
   type Change,
   type Movement,
   type MovementDraft,
   type Rejection,
+  type ReminderDraft,
+  type ReminderId,
   type Timestamp,
 } from './model.ts'
 
@@ -71,10 +75,10 @@ async function withEnvelopes() {
 }
 
 describe('opening', () => {
-  it('starts empty with default settings, at schema version 2', async () => {
-    expect(await store.load()).toEqual({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [] })
-    expect(stash.verno).toBe(2)
-    expect(stash.tables.map((t) => t.name).sort()).toEqual(['envelopes', 'movements', 'settings'])
+  it('starts empty with default settings, at schema version 3', async () => {
+    expect(await store.load()).toEqual({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [] })
+    expect(stash.verno).toBe(3)
+    expect(stash.tables.map((t) => t.name).sort()).toEqual(['envelopes', 'movements', 'reminders', 'settings'])
   })
 })
 
@@ -95,7 +99,7 @@ describe('schema 2 upgrade', () => {
 
     const upgraded = new StashDb(name)
     const snapshot = await createStore(upgraded).load()
-    expect(upgraded.verno).toBe(2)
+    expect(upgraded.verno).toBe(3)
     expect(snapshot.envelopes.find((e) => e.id === rent.id)?.createdOn).toBe('2026-10-20')
     expect(snapshot.envelopes.find((e) => e.id === groceries.id)?.createdOn).toBe(TODAY)
     expect(snapshot.movements).toHaveLength(3)
@@ -554,7 +558,7 @@ describe('skipBill', () => {
     await store.moveEnvelope(id, 0)
     expect(await stored()).toMatchObject({ name: 'the flat', skippedBills: [DEC] })
     const backup = JSON.parse(JSON.stringify(await store.exportBackup())) as Backup
-    expect(backup.schema).toBe(2)
+    expect(backup.schema).toBe(3)
     await store.skipBill(id, DEC, false)
     await store.restoreBackup(backup)
     expect(await store.exportBackup()).toEqual(backup)
@@ -599,8 +603,8 @@ describe('setRollover', () => {
   })
 })
 
-function backupOf(rows: Partial<Pick<Backup, 'envelopes' | 'movements' | 'settings'>>): Backup {
-  return { format: 'stash-backup', schema: 2, exportedAt: NOW as Timestamp, settings: DEFAULT_SETTINGS, envelopes: [], movements: [], ...rows }
+function backupOf(rows: Partial<Pick<Backup, 'envelopes' | 'movements' | 'settings' | 'reminders'>>): Backup {
+  return { format: 'stash-backup', schema: 3, exportedAt: NOW as Timestamp, settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [], ...rows }
 }
 
 describe('backup', () => {
@@ -651,7 +655,7 @@ describe('watch', () => {
     const loads: BudgetLoad[] = []
     const stop = store.watch((load) => loads.push(load))
     await next(loads, 1)
-    expect(loads[0]).toEqual({ status: 'ready', snapshot: { settings: DEFAULT_SETTINGS, envelopes: [], movements: [] } })
+    expect(loads[0]).toEqual({ status: 'ready', snapshot: { settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [] } })
     await store.saveEnvelope(groceries, TODAY)
     await next(loads, 2)
     const last = loads.at(-1)!
@@ -702,5 +706,161 @@ describe('a ledger written by the version before spending and moving', () => {
     await record(TODAY, expense({ id: g } as EnvelopeDraft, 4210))
     expect((await stash.movements.toArray()).filter((m) => m.kind !== 'expense')).toEqual(movements.toSorted((x, y) => (x.id < y.id ? -1 : 1)))
     expect(await stash.envelopes.toArray()).toEqual(envelopes)
+  })
+})
+
+describe('schema 3 upgrade', () => {
+  it('adds the reminders table to a filled schema 2 database and keeps every row', async () => {
+    const name = `upgrade-${++names}`
+    const v2 = new Dexie(name)
+    v2.version(1).stores({ envelopes: 'id', movements: 'id', settings: 'id' })
+    v2.version(2).stores({ envelopes: 'id', movements: 'id', settings: 'id' })
+    const envelopes = [rent, groceries].map((draft, order) => ({ ...draft, order, archived: false, createdOn: '2026-10-01' as LocalDate }))
+    const movements = [
+      { ...income(100000, '2026-10-01' as LocalDate), recordedAt: 1 },
+      { ...stuff(rent, 70142, '2026-10-20' as LocalDate), recordedAt: 2 },
+    ]
+    const oldSettings = { id: 'app', currency: 'EUR', weekStart: 1, rollover: [{ from: '2026-11', on: false }] }
+    await v2.table('envelopes').bulkPut(envelopes)
+    await v2.table('movements').bulkPut(movements)
+    await v2.table('settings').put(oldSettings)
+    v2.close()
+
+    const upgraded = new StashDb(name)
+    const snapshot = await createStore(upgraded).load()
+    expect(upgraded.verno).toBe(3)
+    expect(snapshot.envelopes).toEqual(expect.arrayContaining(envelopes))
+    expect(snapshot.envelopes).toHaveLength(2)
+    expect(snapshot.movements).toEqual(expect.arrayContaining(movements))
+    expect(snapshot.movements).toHaveLength(2)
+    expect(snapshot.reminders).toEqual([])
+    expect(snapshot.settings).toEqual({ currency: 'EUR', weekStart: 1, rollover: [{ from: '2026-11', on: false }], reminderTime: '09:00', reminderLead: 1 })
+    await upgraded.delete()
+  })
+})
+
+describe('reminders', () => {
+  const time = '18:30' as ClockTime
+  const draft = (fields: Partial<ReminderDraft> = {}): ReminderDraft => ({
+    id: newReminderId(),
+    title: 'car insurance',
+    amount: null,
+    envelopeId: null,
+    start: '2026-12-18' as LocalDate,
+    time,
+    repeat: 'monthly',
+    leadDays: 1,
+    active: true,
+    ...fields,
+  })
+  const stored = async (id: ReminderId) => (await store.load()).reminders.find((r) => r.id === id)
+
+  it('stamps a new one with today and nothing done, and an edit keeps both, the same however often it runs', async () => {
+    const one = draft({ title: '  car insurance ' })
+    await store.saveReminder(one, TODAY)
+    await store.saveReminder(one, TODAY)
+    expect(await stored(one.id)).toEqual({ ...one, title: 'car insurance', doneThrough: null, createdOn: TODAY })
+    await store.markReminderDone(one.id, '2026-12-18' as LocalDate)
+    await store.saveReminder({ ...one, title: 'insurance', leadDays: 7 }, '2027-01-05' as LocalDate)
+    expect(await stored(one.id)).toEqual({ ...one, title: 'insurance', leadDays: 7, doneThrough: '2026-12-18', createdOn: TODAY })
+    expect((await store.load()).reminders).toHaveLength(1)
+  })
+
+  it('refuses a blank title, an amount or an envelope alone, and an unknown or archived envelope', async () => {
+    await withEnvelopes()
+    await store.archiveEnvelope(fund.id, TODAY, newMovementId())
+    expect(await rejection(store.saveReminder(draft({ title: '  ' }), TODAY))).toEqual({ reason: 'blank-title' })
+    expect(await rejection(store.saveReminder(draft({ amount: $(5000) }), TODAY))).toEqual({ reason: 'amount-without-envelope' })
+    expect(await rejection(store.saveReminder(draft({ envelopeId: groceries.id }), TODAY))).toEqual({ reason: 'envelope-without-amount' })
+    const gone = newEnvelopeId()
+    expect(await rejection(store.saveReminder(draft({ amount: $(5000), envelopeId: gone }), TODAY))).toEqual({ reason: 'unknown-envelope', id: gone })
+    expect(await rejection(store.saveReminder(draft({ amount: $(5000), envelopeId: fund.id }), TODAY))).toEqual({ reason: 'archived-envelope', id: fund.id })
+    expect((await store.load()).reminders).toEqual([])
+    await store.saveReminder(draft({ amount: $(5000), envelopeId: groceries.id }), TODAY)
+    expect((await store.load()).reminders).toHaveLength(1)
+  })
+
+  it('deletes and puts back the identical row', async () => {
+    const one = draft()
+    await store.saveReminder(one, TODAY)
+    await store.markReminderDone(one.id, '2026-12-18' as LocalDate)
+    const before = await stored(one.id)
+    const row = await store.deleteReminder(one.id)
+    expect(row).toEqual(before)
+    expect(await store.deleteReminder(one.id)).toBeNull()
+    expect(await stored(one.id)).toBeUndefined()
+    await store.restoreReminder(row!)
+    await store.restoreReminder(row!)
+    expect((await store.load()).reminders).toEqual([before])
+  })
+
+  it('marks done through the later occurrence, and setReminderDone puts back what it was', async () => {
+    const one = draft()
+    await store.saveReminder(one, TODAY)
+    expect(await store.markReminderDone(one.id, '2027-01-18' as LocalDate)).toEqual({ was: null, now: '2027-01-18' })
+    expect(await store.markReminderDone(one.id, '2026-12-18' as LocalDate)).toEqual({ was: '2027-01-18', now: '2027-01-18' })
+    expect((await stored(one.id))?.doneThrough).toBe('2027-01-18')
+    await store.setReminderDone(one.id, null)
+    expect((await stored(one.id))?.doneThrough).toBeNull()
+    const gone = newReminderId()
+    expect(await rejection(store.markReminderDone(gone, TODAY))).toEqual({ reason: 'unknown-reminder', id: gone })
+  })
+
+  it('pays an occurrence once, as an expense dated today with the title as its note, and undo makes it owed again', async () => {
+    await withEnvelopes()
+    await record(TODAY, income(200000), stuff(groceries, 10000))
+    const one = draft({ amount: $(4000), envelopeId: groceries.id, start: '2026-12-10' as LocalDate })
+    await store.saveReminder(one, '2026-12-01' as LocalDate)
+    const occurrence = '2026-12-10' as LocalDate
+    expect(deriveBudget(await store.load(), TODAY).reminder(one.id)?.shown).toBe(occurrence)
+
+    const receipt = await store.payReminder(one.id, occurrence, TODAY)
+    expect(receipt?.now).toEqual([{ kind: 'expense', id: `remind:${one.id}:${occurrence}`, from: groceries.id, amount: 4000, date: TODAY, note: 'car insurance', recordedAt: NOW }])
+    expect(await store.payReminder(one.id, occurrence, TODAY)).toBeNull()
+    const paid = deriveBudget(await store.load(), TODAY)
+    expect(paid.balance(groceries.id as EnvelopeId)).toBe(6000)
+    expect(paid.reminder(one.id)).toMatchObject({ settledThrough: occurrence, shown: null, next: '2027-01-10' })
+
+    await store.change(undoing(receipt!), TODAY)
+    const undone = deriveBudget(await store.load(), TODAY)
+    expect(undone.balance(groceries.id as EnvelopeId)).toBe(10000)
+    expect(undone.reminder(one.id)?.shown).toBe(occurrence)
+  })
+
+  it('refuses to pay a reminder with no amount, or one that is gone', async () => {
+    const one = draft()
+    await store.saveReminder(one, TODAY)
+    expect(await rejection(store.payReminder(one.id, '2026-12-18' as LocalDate, TODAY))).toEqual({ reason: 'nothing-to-pay', id: one.id })
+    const gone = newReminderId()
+    expect(await rejection(store.payReminder(gone, TODAY, TODAY))).toEqual({ reason: 'unknown-reminder', id: gone })
+  })
+
+  it('saves when bills alert, on top of an old settings row', async () => {
+    await stash.settings.put({ id: 'app', currency: 'EUR', weekStart: 0, rollover: [] } as never)
+    expect((await store.load()).settings).toEqual({ ...DEFAULT_SETTINGS, currency: 'EUR' })
+    await store.setReminderTime(time)
+    await store.setReminderLead(3)
+    await store.setReminderLead(3)
+    expect((await store.load()).settings).toEqual({ ...DEFAULT_SETTINGS, currency: 'EUR', reminderTime: time, reminderLead: 3 })
+  })
+
+  it('goes into a backup, which restores whole, and a schema 2 backup restores with none', async () => {
+    await withEnvelopes()
+    const one = draft({ amount: $(4000), envelopeId: groceries.id })
+    await store.saveReminder(one, TODAY)
+    await store.markReminderDone(one.id, '2026-12-18' as LocalDate)
+    const backup = JSON.parse(JSON.stringify(await store.exportBackup())) as Backup
+    expect(backup.schema).toBe(3)
+    expect(backup.reminders).toEqual([{ ...one, doneThrough: '2026-12-18', createdOn: TODAY }])
+    await store.deleteReminder(one.id)
+    await store.restoreBackup(backup)
+    expect(await store.exportBackup()).toEqual(backup)
+
+    const { reminders: _none, ...old } = backup
+    await store.restoreBackup({ ...old, schema: 2, settings: { currency: 'EUR', weekStart: 1, rollover: [] } as never })
+    const restored = await store.load()
+    expect(restored.reminders).toEqual([])
+    expect(restored.envelopes).toEqual(backup.envelopes)
+    expect(restored.settings).toEqual({ ...DEFAULT_SETTINGS, currency: 'EUR', weekStart: 1 })
   })
 })

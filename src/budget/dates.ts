@@ -91,6 +91,15 @@ export function monthsBetween(a: MonthKey, b: MonthKey): number {
   return (yb - ya) * 12 + (mb - ma)
 }
 
+/** b − a in days: daysBetween('2026-12-30', '2027-01-02') === 3. */
+export function daysBetween(a: LocalDate, b: LocalDate): number {
+  const at = (d: LocalDate) => {
+    const [y, m, day] = fields(d)
+    return Date.UTC(y, m - 1, day)
+  }
+  return Math.round((at(b) - at(a)) / 86_400_000)
+}
+
 export function daysOf(m: MonthKey): LocalDate[] {
   return Array.from({ length: daysInMonth(m) }, (_, i) => `${m}-${pad(i + 1)}` as LocalDate)
 }

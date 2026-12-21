@@ -1,9 +1,9 @@
 // The reference screenshots as a budget, for development only. dev.ts and tests import it, and a
 // build check fails `vite build` if it reaches the production bundle. Every id starts with
 // SEED_MARKER, so the storage journey can also search the served JS for it.
-import { addMonthsToDate, firstDayOf, monthOf, type DayOfMonth, type LocalDate } from './dates.ts'
+import { addDays, addMonthsToDate, firstDayOf, monthOf, type DayOfMonth, type LocalDate } from './dates.ts'
 import { toAmount, toCents, type Amount } from './money.ts'
-import { DEFAULT_SETTINGS, type Envelope, type EnvelopeId, type Movement, type MovementId, type Timestamp } from './model.ts'
+import { DEFAULT_SETTINGS, type ClockTime, type Envelope, type EnvelopeId, type Movement, type MovementId, type Reminder, type ReminderId, type Timestamp } from './model.ts'
 import { SCHEMA_VERSION } from './db.ts'
 import type { Backup } from './store.ts'
 
@@ -50,5 +50,19 @@ export function seedBackup(today: LocalDate): Backup {
     if (stuffed > 0) add(`stuffing/${envId(slug)}`, { kind: 'stuff', date: today, to: envId(slug), amount: $(stuffed) })
   }
 
-  return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: 0 as Timestamp, settings: DEFAULT_SETTINGS, envelopes, movements }
+  const reminder = (slug: string, fields: Omit<Reminder, 'id' | 'active' | 'doneThrough' | 'createdOn' | 'time'>): Reminder => ({
+    id: `${SEED_MARKER}:${slug}` as ReminderId,
+    time: '09:00' as ClockTime,
+    active: true,
+    doneThrough: null,
+    createdOn: firstDayOf(monthOf(today)),
+    ...fields,
+  })
+  const reminders: Reminder[] = [
+    reminder('credit-card', { title: 'pay the credit card', amount: $(45000), envelopeId: envId('credit-card'), start: addDays(today, 2), repeat: 'monthly', leadDays: 3 }),
+    reminder('plants', { title: 'water the plants', amount: null, envelopeId: null, start: addDays(today, 1), repeat: 'weekly', leadDays: 0 }),
+    reminder('registration', { title: 'car registration', amount: null, envelopeId: null, start: addMonthsToDate(today, 2), repeat: 'yearly', leadDays: 7 }),
+  ]
+
+  return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: 0 as Timestamp, settings: DEFAULT_SETTINGS, envelopes, movements, reminders }
 }

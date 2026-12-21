@@ -14,9 +14,16 @@ import {
   adding,
   checkEnvelope,
   payId,
+  checkReminder,
+  reminderPaymentId,
   withRollover,
   withSkippedBill,
   type Change,
+  type ClockTime,
+  type LeadDays,
+  type Reminder,
+  type ReminderDraft,
+  type ReminderId,
   type Envelope,
   type EnvelopeDraft,
   type EnvelopeId,
@@ -45,7 +52,12 @@ export type Backup = {
   readonly settings: Settings
   readonly envelopes: readonly Envelope[]
   readonly movements: readonly Movement[]
+  /** Schema 3 on. A schema 2 backup has none. */
+  readonly reminders?: readonly Reminder[]
 }
+
+/** The schemas restoreBackup reads. Schema 2 is schema 3 without reminders. */
+const RESTORABLE = [2, SCHEMA_VERSION]
 
 export type BudgetLoad =
   | { readonly status: 'opening' }
@@ -63,18 +75,19 @@ export function createStore(stash: StashDb) {
     void navigator.storage?.persist?.().catch(() => false)
   }
 
-  const read = async (): Promise<Snapshot> => {
-    const [row, envelopes, movements] = await Promise.all([stash.settings.get('app'), stash.envelopes.toArray(), stash.movements.toArray()])
-    if (!row) return { settings: DEFAULT_SETTINGS, envelopes, movements }
-    const { id: _id, ...settings } = row
-    return { settings, envelopes, movements }
+  const tables = [stash.settings, stash.envelopes, stash.movements, stash.reminders]
+
+  const read = async (): Promise<Snapshot & { reminders: readonly Reminder[] }> => {
+    const [row, envelopes, movements, reminders] = await Promise.all([stash.settings.get('app'), stash.envelopes.toArray(), stash.movements.toArray(), stash.reminders.toArray()])
+    const { id: _id, ...settings } = row ?? { id: 'app' }
+    return { settings: { ...DEFAULT_SETTINGS, ...settings }, envelopes, movements, reminders }
   }
 
   const activeOf = async (kind: EnvelopeKind) =>
     (await stash.envelopes.filter((e) => e.kind === kind && !e.archived).toArray()).sort((a, b) => a.order - b.order)
 
   const write = async <T>(work: () => Promise<T>): Promise<T> => {
-    const result = await stash.transaction('rw', stash.settings, stash.envelopes, stash.movements, work)
+    const result = await stash.transaction('rw', tables, work)
     afterWrite()
     return result
   }
@@ -82,7 +95,7 @@ export function createStore(stash: StashDb) {
   /** The settings row with `edit` made, from the defaults if there is no row yet. */
   const putSettings = (edit: (settings: Settings) => Partial<Settings>) =>
     write(async () => {
-      const settings = (await stash.settings.get('app')) ?? { ...DEFAULT_SETTINGS, id: 'app' as const }
+      const settings = { ...DEFAULT_SETTINGS, ...(await stash.settings.get('app')), id: 'app' as const }
       await stash.settings.put({ ...settings, ...edit(settings) })
     })
 
@@ -97,8 +110,8 @@ export function createStore(stash: StashDb) {
   }
 
   return {
-    /** One consistent snapshot of all three tables. */
-    load: () => stash.transaction('r', stash.settings, stash.envelopes, stash.movements, read),
+    /** One consistent snapshot of every table. */
+    load: () => stash.transaction('r', tables, read),
 
     /** Calls onChange with the latest snapshot now and after every change (other tabs included), or once with the failure. */
     watch(onChange: (load: BudgetLoad) => void): () => void {
@@ -211,20 +224,88 @@ export function createStore(stash: StashDb) {
     /** The calendar's first column. */
     setWeekStart: (weekStart: Weekday) => putSettings(() => ({ weekStart })),
 
+    /**
+     * Create or edit a reminder. A new one is made `today` and owes nothing from before it; an edit
+     * keeps its creation day and what was marked done.
+     */
+    saveReminder: (draft: ReminderDraft, today: LocalDate) =>
+      write(async () => {
+        const envelopes = new Map((await stash.envelopes.toArray()).map((e) => [e.id, e]))
+        const rejection = checkReminder(draft, envelopes)
+        if (rejection) throw new RecordError(rejection)
+        const existing = await stash.reminders.get(draft.id)
+        await stash.reminders.put({ doneThrough: null, createdOn: today, ...existing, ...draft, title: draft.title.trim() })
+      }),
+
+    /** The row it deleted, for restoreReminder to put back. null when it was already gone. */
+    deleteReminder: (id: ReminderId): Promise<Reminder | null> =>
+      write(async () => {
+        const row = await stash.reminders.get(id)
+        await stash.reminders.delete(id)
+        return row ?? null
+      }),
+
+    /** Puts back exactly the row deleteReminder returned. */
+    restoreReminder: (row: Reminder) => write(() => stash.reminders.put(row)),
+
+    /**
+     * Settles `occurrence` and every one before it. Marking an earlier one done later changes nothing.
+     * Says what doneThrough was, for setReminderDone to put back.
+     */
+    markReminderDone: (id: ReminderId, occurrence: LocalDate): Promise<{ readonly was: LocalDate | null; readonly now: LocalDate | null }> =>
+      write(async () => {
+        const reminder = await stash.reminders.get(id)
+        if (!reminder) throw new RecordError({ reason: 'unknown-reminder', id })
+        const was = reminder.doneThrough
+        const now = was && was > occurrence ? was : occurrence
+        await stash.reminders.put({ ...reminder, doneThrough: now })
+        return { was, now }
+      }),
+
+    /** The undo of markReminderDone. */
+    setReminderDone: (id: ReminderId, doneThrough: LocalDate | null) =>
+      write(async () => {
+        const reminder = await stash.reminders.get(id)
+        if (!reminder) throw new RecordError({ reason: 'unknown-reminder', id })
+        await stash.reminders.put({ ...reminder, doneThrough })
+      }),
+
+    /**
+     * Pays `occurrence` with one expense of its amount from its envelope, dated today, through the
+     * same rules as any expense. Its id names the occurrence, so a double tap or a second tab pays
+     * once: null when it is paid already.
+     */
+    payReminder: (id: ReminderId, occurrence: LocalDate, today: LocalDate): Promise<Receipt | null> =>
+      write(async () => {
+        const reminder = await stash.reminders.get(id)
+        if (!reminder) throw new RecordError({ reason: 'unknown-reminder', id })
+        if (!reminder.amount || !reminder.envelopeId) throw new RecordError({ reason: 'nothing-to-pay', id })
+        const paymentId = reminderPaymentId(id, occurrence)
+        if (await stash.movements.get(paymentId)) return null
+        return apply(adding({ kind: 'expense', id: paymentId, from: reminder.envelopeId, amount: reminder.amount, date: today, note: reminder.title }), today)
+      }),
+
+    /** When bills alert, in their calendar files. */
+    setReminderTime: (reminderTime: ClockTime) => putSettings(() => ({ reminderTime })),
+
+    /** How early bills alert. */
+    setReminderLead: (reminderLead: LeadDays) => putSettings(() => ({ reminderLead })),
+
     exportBackup: async (): Promise<Backup> => {
-      const { settings, envelopes, movements } = await stash.transaction('r', stash.settings, stash.envelopes, stash.movements, read)
-      return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: Date.now() as Timestamp, settings, envelopes, movements }
+      const { settings, envelopes, movements, reminders } = await stash.transaction('r', tables, read)
+      return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: Date.now() as Timestamp, settings, envelopes, movements, reminders }
     },
 
     /** Replace everything with a backup, atomically. The dev seed loads through here too. */
     restoreBackup: (backup: Backup) =>
       write(async () => {
-        if (backup.schema !== SCHEMA_VERSION) throw new Error(`backup schema ${backup.schema} is not ${SCHEMA_VERSION}`)
-        await Promise.all([stash.settings.clear(), stash.envelopes.clear(), stash.movements.clear()])
+        if (!RESTORABLE.includes(backup.schema)) throw new Error(`backup schema ${backup.schema} is not one of ${RESTORABLE.join(', ')}`)
+        await Promise.all(tables.map((table) => table.clear()))
         await Promise.all([
-          stash.settings.put({ ...backup.settings, id: 'app' }),
+          stash.settings.put({ ...DEFAULT_SETTINGS, ...backup.settings, id: 'app' }),
           stash.envelopes.bulkPut([...backup.envelopes]),
           stash.movements.bulkPut([...backup.movements]),
+          stash.reminders.bulkPut([...(backup.reminders ?? [])]),
         ])
       }),
   }
