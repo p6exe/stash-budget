@@ -51,7 +51,7 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 └─────────────────────────────────┘
 ```
 
-- **Two tabs and a center +.** Few tabs keep it calm. Reminders live in Overview (the "upcoming" card) and on fixed envelopes, so they don't need a tab of their own.
+- **Two tabs and a center +.** Few tabs keep it calm. Reminders live on home (the "needs you" card), in Overview (the days and the "upcoming" card) and in settings, so they don't need a tab of their own.
 - **(⋯) top right** opens Settings (section 2e).
 - The tab bar **floats** above the content with a soft shadow. The active tab gets a soft accent-tinted pill behind it; the + is the one solid accent element.
 - Respect the iPhone **safe areas** (notch and home bar).
@@ -75,7 +75,12 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 │ │ ─────────────────────────── │ │
 │ │ added $2,000.00      [undo] │ │  ← the latest save, until midnight
 │ ╰─────────────────────────────╯ │
-│                                 │
+│ ╭─────────────────────────────╮ │
+│ │ needs you                   │ │  ← only while something does (Phase 10)
+│ │ 📱 phone bill    [pay][    ] │ │
+│ │ $12.50 · due tomorrow       │ │
+│ │ [ all reminders ]           │ │
+│ ╰─────────────────────────────╯ │
 │ variable envelopes     $600.00  │  ← group header + group total
 │ ┌──────────────┐┌──────────────┐│
 │ │🛒 groceries  ││🎉 fun money  ││  ← 2-column tiles
@@ -105,6 +110,7 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 - **Before the first income** it says what to do first. **Below $0** it says in words how much more was stuffed than came in, with **take some back** beside **+ income**: a move to Ready to Stuff, filled in with what is short.
 - **Spent since last stuffed** is a bar of variable, fixed and spent, each named with its amount. Savings are left out: putting money away isn't money left to spend.
 - **Stuff** opens the Stuff sheet (2b).
+- **Needs you** (Phase 10) is a card under the budget card while a bill or reminder needs you: each from its alert day until it is paid or done, overdue ones first ("2 days late"), then by date. A row opens the reminder's form or the bill's envelope. **pay** spends a reminder's amount from its envelope today, or pays a bill, with the shared undo line; **done** marks a reminder's occurrence done, with an undo line of its own until the app closes. Missed repeats fold into the latest one. **all reminders** opens the reminders sheet. The card is gone when nothing needs you and no undo is offered.
 - **The last line undoes the latest change of the day,** whatever it was: adding, editing or deleting any entry. It goes back one change at a time and ends at midnight. Edits and deletes can be taken back until the app is closed or reloaded; after that only the newest entry can.
 
 **Envelope tiles**
@@ -222,8 +228,8 @@ One sheet for expense, move and income, and for editing one later. It opens on e
 
 - **Months** run from the first one with anything in it to a year ahead. The page shows this month and follows midnight, unless another month was chosen. The week starts on the day from settings.
 - **Spend-free days** (opened): the days as ranges, and the streak. A day is spend-free once it is over and had no expense from a **variable** envelope: paying a bill or adding to savings doesn't break it. The streak counts back from yesterday.
-- **Upcoming** (opened): unpaid bills and scheduled entries of the shown month, by date. Last month has only its missed bill, and older months have nothing.
-- **Pay** is there on this month's bill and last month's missed one. It records the expense in one press, says first if it would overspend, and can be undone from the line over the tab bar. Reminders and **add to calendar** come with Phase 10.
+- **Upcoming** (opened): unpaid bills, reminders owed and scheduled entries of the shown month, by date. Last month has only its missed bill and its reminders not yet done, and older months have nothing.
+- **Pay** is there on this month's bill and last month's missed one. It records the expense in one press, says first if it would overspend, and can be undone from the line over the tab bar. A reminder has **pay** when it has an amount and an envelope, and **done** always; its day has a dot and its label says "<title> due" or "<title> late". **Add to calendar** is on the reminder's form and on a bill's envelope sheet.
 - **Tap a day** for its bills, scheduled entries and transactions. **+** then starts on that date, and whatever was opened from the panel comes back to it. Tapping the day again, changing month or leaving the tab closes it.
 - **The donut** shows the five biggest envelopes and "other", with the total in the middle. The legend has every amount and share.
 - **Savings goals** are shown with this month only.
@@ -237,7 +243,8 @@ Settings opens as a sheet with these sections, top to bottom:
 - **Appearance:** "light or dark" as three segments (match phone, the default; light; dark), then a palette for light and a palette for dark as swatch radios (rose, grape, mint, ocean, sunset, mono, custom; rose and grape by default), then a preview: a tile and a button drawn in the light and the dark choice side by side, so the side not on screen can be judged too. Light or dark wins over the phone's setting everywhere, the theme-color included; match phone follows a live switch of the phone with no script. Custom shows a native color picker for that side's accent, and under it, when the color had to move, "made a little darker so it stays readable: #919100" ("lighter" in dark).
 - **Budget:** currency, a select of the two-decimal currencies by name ("US dollar (USD)"), which changes only the symbol and says so ("amounts stay the same, they are not converted."); week starts on sunday or monday, which the calendar follows at once; and the rollover switch ("carry leftovers into next month"), in since Phase 6, which says in words what will happen and from when, takes effect next month, and cancels if switched back in the same month. All three are saved in the settings row, and a failed save puts the control back and says so.
 - **Envelopes:** "arrange envelopes", the same sheet as on the home screen: reorder and archived envelopes. The groups are the three envelope kinds, so there is nothing to manage.
-- One quiet line for what comes later: reminders, backup and restore, and install help. Later phases add **Reminders** (default alert time and lead days, manage all reminders), **Data** (backup to file, restore, CSV import, delete everything), **Privacy** (PIN lock) and **About / install help** as sections.
+- **Reminders** (Phase 10): "alert time for bills" and "alert for bills" (on the day, 1, 3 or 7 days before), which decide when bills come onto the card and the time and alarm in a bill's calendar file; the **app icon count** switch, which asks for notification permission from the tap and says in words when it is denied or not available; and **all reminders**, the sheet with bills, your reminders and done ones, and **+ new reminder**.
+- One quiet line for what comes later: backup and restore, and install help. Later phases add **Data** (backup to file, restore, CSV import, delete everything), **Privacy** (PIN lock) and **About / install help** as sections.
 
 **How the palette system works:**
 
@@ -321,8 +328,8 @@ palette = {
 ### Notifications without a server
 On iPhone, a PWA **cannot schedule a notification to fire later while the app is closed** unless a server sends a push. The plan:
 
-1. **Add to Calendar (main approach):** every reminder and every fixed-envelope due date has an **"add to calendar"** button that downloads a `.ics` file with the repeat rule and an alert time. iPhone Calendar then sends **real notifications**. No server is involved.
-2. **In-app alerts:** when the app opens, the upcoming card shows due and overdue items and the Home Screen **badge** shows the count.
+1. **Add to Calendar (main approach):** every reminder and every active bill has an **"add to calendar"** button. It hands a `.ics` file (one event, floating local time, a 15-minute event, an RRULE that matches the app's repeat with short months clamped to their last day, and a VALARM for the alert) to the share sheet, where Calendar or Files takes it. If sharing is missing or fails, **"open it directly instead"** puts the file in Cache Storage and opens `/stash-budget/calendar/<id>.ics`, which the service worker serves as `text/calendar` (only while it controls the page). iPhone Calendar then sends **real notifications**. No server is involved.
+2. **In-app alerts:** when the app opens, home's **needs you** card shows what is due and overdue, and, if chosen in settings, the Home Screen **badge** shows the count. The badge is set again whenever the budget changes and when the app comes back to the front; it only shows on the installed app.
 3. **Optional later:** a tiny free push server (e.g. a Cloudflare Worker on a schedule) for true push notifications. It breaks the "no server" rule, so leave it out unless wanted.
 
 **Reminder options the user can choose:** the date, the **time**, a repeat (none, weekly, every 2 weeks, monthly, yearly), how early to alert (same day, 1, 3 or 7 days before) and an optional linked envelope and amount.
@@ -340,11 +347,12 @@ On iPhone, a PWA **cannot schedule a notification to fire later while the app is
 
 ## 6. Data model (IndexedDB tables)
 
-Code: `src/budget/` (`model.ts` for the stored shapes, `derive.ts` for every derived number). Dexie schema version 2 (version 2 added `createdOn`), client-generated string ids, and each row is the domain object itself, so a backup is a straight dump of the tables.
+Code: `src/budget/` (`model.ts` for the stored shapes, `derive.ts` for every derived number). Dexie schema version 3 (version 2 added `createdOn`, version 3 the `reminders` table), client-generated string ids, and each row is the domain object itself, so a backup is a straight dump of the tables.
 
 ```ts
 settings   { id: 'app', currency, weekStart,
-             rollover: [{ from: '2027-01', on: false }, …] }   // history, empty = on
+             rollover: [{ from: '2027-01', on: false }, …],   // history, empty = on
+             reminderTime: '09:00', reminderLead: 1 }         // when bills alert; defaults fill older rows
              // appearance lives in localStorage, not here (see 2e)
 
 envelopes  { id, kind, name, emoji, order, archived, createdOn,   // createdOn: the day it was made
@@ -354,8 +362,12 @@ envelopes  { id, kind, name, emoji, order, archived, createdOn,   // createdOn: 
 
 movements  { id, kind, date: '2026-12-11', amount, note, recordedAt, …endpoints }
 
-reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, active, lastDoneAt? }
-             // Phase 10 adds this table in a later schema version
+reminders  { id, title, amount | null, envelopeId | null,  // both or neither
+             start: '2026-12-15', time: '09:00',
+             repeat: 'none' | 'weekly' | 'biweekly' | 'monthly' | 'yearly',
+             leadDays: 0 | 1 | 3 | 7, active,
+             doneThrough: LocalDate | null,           // occurrences up to it are done
+             createdOn }                              // nothing before it is owed
 ```
 
 - **Money** is whole cents. Every stored amount is positive; the movement's kind says which way it goes.
@@ -376,6 +388,7 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - **The money rule.** Income and expenses are facts: always accepted, even below zero, and the screen says what they leave short. Stuffing and moves are plans: one that would leave its source below zero, and lower than it was, is refused whole. Two tabs can't spend the same money. No change may touch an archived envelope's balance.
 - **Undo** is the last change turned round. It is refused only if it would leave a source below zero and below what it held just before that change. An edit keeps the entry's `recordedAt`, so it keeps its place.
 - **Paying a bill** writes one expense with the id `pay:<envelope>:<month>`, so tapping pay twice pays once. This month's is dated today, last month's on its due day. The row can be edited like any other; if it was moved to another month or envelope, paying again writes `pay:<envelope>:<month>:2` beside it.
+- **Reminders** are their own rows; bills are not stored as reminders but derived from fixed envelopes, so editing a bill never leaves a stale reminder. Occurrences are anchored to `start` and clamped in short months (the 31st is the 30th in April and the 31st again in May). **Done** moves `doneThrough` forward. **Pay** writes one expense with the id `remind:<reminder>:<occurrence>`, so a double tap pays once and undoing the payment makes it owed again. A backup carries the reminders; a schema 2 backup restores with none.
 - **A bill that wasn't owed** is a month in the fixed envelope's optional `skippedBills`. Older data simply has none, so the schema stays 2. An edit to the bill keeps it, and never makes last month's settled bill look unpaid.
 - `lastBackupAt` and the PIN hash arrive with Phase 11.
 
@@ -397,6 +410,8 @@ reminders  { id, title, amount?, envelopeId?, date, time, repeat, leadDays, acti
 - `spending` = the month's expenses by envelope, biggest first, adding up to `moneyOut`.
 - `monthBefore` = what was spent in the month before, up to the same day while the shown month is this one.
 - `billStatus` = paid (this month's bill is spent) › overdue (due date passed) › funded (balance covers what's owed) › upcoming.
+- `reminders` = each reminder's state: settled through the later of `doneThrough` and its latest paid occurrence; `next`, the first occurrence after that on or after `start` and `createdOn`; and `shown`, the latest owed occurrence up to today (missed ones fold into it), else the next once its alert day (`next` − `leadDays`) has come. Inactive ones show nothing; a one-time reminder once settled is done.
+- `needsYou` = the shown reminders and last month's and this month's unpaid bills from their alert day (due − `reminderLead`) or overdue, overdue first, then by date, bills before reminders, then by name. Its length is the badge.
 - `archivePlan(id)` = whether an envelope can be archived and how much it returns to Ready to Stuff.
 
 ---
@@ -460,9 +475,10 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 - ✅ **Done when:** picking a color changes the whole app instantly and stays after a restart. Proven by the verify-stash `appearance` journey in WebKit, light and dark: each mode with the phone set the other way, every preset on both sides (logo, +, pill, background and theme-color), a custom accent that has to move and one that doesn't, the preview of the side not on screen, a second tab following, a reload, offline, a full browser restart, and the first paint with the app's script blocked; then currency (symbol only, nothing re-valued) and week start (the calendar at once), arrange envelopes from settings, and a 320px screen. The `color-scheme` journey keeps proving the defaults.
 
 ### Phase 10: Reminders
-- Reminder form (time, repeat, lead days, envelope, amount); fixed envelopes create theirs automatically.
-- **Add to calendar** (.ics), upcoming list, Home Screen badge, **pay** → expense.
-- ✅ **Done when:** the phone bill reminder shows up as a real iPhone Calendar alert.
+- Reminder form (what, amount and envelope, first date, time, repeat, alert) with the schedule in words; fixed envelopes alert from the bills settings without a stored reminder.
+- **Needs you** on home, reminders on overview's days and in upcoming, the reminders sheet, **pay** → expense and **done**, each with undo.
+- **Add to calendar** (.ics) by the share sheet or the service worker's cache, and the Home Screen badge as a setting.
+- ✅ **Done when:** the phone bill reminder shows up as a real iPhone Calendar alert. Proven in code by unit tests of the occurrences (short months, Feb 29, every 2 weeks), the alert days, needs you's order and the .ics (golden files, folding, escaping, and an RRULE expander that matches the app's dates for a year), and by the verify-stash `reminders` journey in WebKit, light and dark: making a monthly reminder, its file through a stubbed share sheet, a reload, its alert day, pay and undo, done and undo, a bill following the alert setting, overview's day, delete and undo, the file served from the cache, the badge granted, denied and missing, and 320px. The `storage` journey proves schema 3. The Calendar alert itself needs a real iPhone.
 
 ### Phase 11: PWA install, offline & backup
 - Manifest, icons, splash screen, service worker (works fully offline).

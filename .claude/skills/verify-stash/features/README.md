@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 9 of docs/PLAN.md are in; Phase 10 (reminders) comes next. Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 10 of docs/PLAN.md are in. Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -48,10 +48,11 @@ Keep implementation details out. Name only user paths, stable handles, required 
 - [Transactions](./transactions.md) covers the lists on overview and in an envelope: editing, deleting and undoing every kind of entry, archived envelopes' entries, long lists and two tabs at once.
 - [Calendar](./calendar.md) covers the month on overview: marks, other months, a day's panel, adding and editing on a day, paying bills, and the month's figures.
 - [Savings](./savings.md) covers a goal's pace on its tile and sheet, fill to targets with savings, a goal date passing, and the celebration when a goal is reached.
+- [Reminders](./reminders.md) covers the "needs you" card, making and editing reminders, pay and done with undo, the bills' alert setting, add to calendar, and the app icon count.
 - [Months](./months.md) covers the 1st of the month: what carries over, paying and skipping bills, the rollover switch, midnight with the app open, and months away.
 - [Tabs](./tabs.md) covers switching between envelopes and overview, reload and history behavior.
 - [Sheets](./sheets.md) covers the sheets + and ⋯ open: opening, closing, focus and the one-sheet rule.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting with the default palettes.
 - [Appearance](./appearance.md) covers the settings sheet: light or dark over the phone's setting, the palettes and a custom accent for each side, the preview, a restart with no flash, currency, week start and arrange envelopes.
 - [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.
-- [On-device storage](./storage.md) covers the IndexedDB database opening online and offline, and the dev seed staying out of production.
+- [On-device storage](./storage.md) covers the IndexedDB database (schema 3) opening online and offline, and the dev seed staying out of production.
