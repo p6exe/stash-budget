@@ -25,4 +25,4 @@ export function nudgeWords(scheme: Scheme): string {
   return `made a little ${scheme === 'light' ? 'darker' : 'lighter'} so it stays readable`
 }
 
-export const LATER = 'backup and restore, and install help come later.'
+export const LATER = 'install help comes later.'

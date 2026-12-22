@@ -117,3 +117,19 @@ select.input {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Can't be undone: the words say so, and the color repeats it. */
+.danger {
+  min-block-size: 50px;
+  padding: 0 18px;
+  border: 1.5px solid var(--danger);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.danger[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+}

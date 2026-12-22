@@ -1,7 +1,7 @@
 // The appearance on screen: read from localStorage, written there with the theme it makes, and put
 // into the page's <style id="stash-theme"> and theme-color metas, which vite.config.ts bakes in.
 import { useSyncExternalStore } from 'react'
-import { parseStored, STORAGE_KEY, storedFor, themeFor, type Appearance } from './appearance.ts'
+import { DEFAULT_APPEARANCE, parseStored, STORAGE_KEY, storedFor, themeFor, type Appearance } from './appearance.ts'
 
 const listeners = new Set<() => void>()
 let current = read()
@@ -52,6 +52,23 @@ export function setAppearance(appearance: Appearance): void {
   store(appearance)
   apply(appearance)
   listeners.forEach((notify) => notify())
+}
+
+/** Back to the default, with nothing stored, as on a first launch. */
+export function resetAppearance(): void {
+  current = DEFAULT_APPEARANCE
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Blocked storage held nothing to remove.
+  }
+  apply(current)
+  listeners.forEach((notify) => notify())
+}
+
+/** What is on screen now, for code outside React. */
+export function appearanceNow(): Appearance {
+  return current
 }
 
 export function useAppearance(): Appearance {

@@ -3,6 +3,7 @@
 // keeps that one underneath, as a value and not a mounted dialog: back() renders it again from
 // today's budget, where it was scrolled to.
 import { createContext, use, type ComponentType } from 'react'
+import type { BackupFile } from '../budget/backup.ts'
 import type { EntryId, EnvelopeId } from '../budget/model.ts'
 import type { EntryStart } from '../entry/form.ts'
 import type { FormStart } from '../envelopes/form.ts'
@@ -27,6 +28,10 @@ export type Sheet =
   | { readonly kind: 'reminders' }
   /** The one reminder form, new or editing. */
   | { readonly kind: 'reminder-form'; readonly start: ReminderStart }
+  /** What a chosen backup file holds, and replacing everything with it. */
+  | { readonly kind: 'restore'; readonly file: BackupFile }
+  /** The confirm before every envelope, entry and reminder goes. */
+  | { readonly kind: 'delete-everything' }
 
 export type SheetKind = Sheet['kind']
 

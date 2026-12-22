@@ -3,7 +3,7 @@
 // budget it makes has to derive. Pure: the settings sheet and the store do the reading and writing.
 import { CURRENCIES, type Amount, type Currency } from './money.ts'
 import { localDateOf, parseLocalDate, type DayOfMonth, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
-import { deriveBudget } from './derive.ts'
+import { deriveBudget, type Snapshot } from './derive.ts'
 import { SCHEMA_VERSION } from './db.ts'
 import {
   DEFAULT_SETTINGS,
@@ -53,6 +53,11 @@ export type BackupFile = Backup & {
   readonly version: string
   /** Left out, a restore keeps the phone's own. */
   readonly appearance?: Appearance
+}
+
+/** The budget as a backup made at `exportedAt`. */
+export function backupOf({ settings, envelopes, movements, reminders = [] }: Snapshot, exportedAt: Timestamp): Backup {
+  return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt, settings, envelopes, movements, reminders }
 }
 
 export function backupFile(backup: Backup, appearance: Appearance | undefined, version: string): BackupFile {

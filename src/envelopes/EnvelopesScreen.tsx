@@ -5,6 +5,7 @@ import { AddTile, EnvelopeTile, GhostTile } from './EnvelopeTile.tsx'
 import { useSheets } from '../shell/sheets.ts'
 import { NeedsYou } from '../reminders/NeedsYou.tsx'
 import { BudgetCard } from '../stuffing/BudgetCard.tsx'
+import { RestoredLine } from '../backup/RestoredLine.tsx'
 import { ARRANGE_ID, KIND_COPY, unusedTemplates } from './kinds.ts'
 import styles from './Envelopes.module.css'
 
@@ -15,6 +16,7 @@ export function EnvelopesScreen() {
   const started = budget.groups.some((g) => g.envelopes.length > 0) || budget.archived.length > 0
   return (
     <div className={styles.screen}>
+      <RestoredLine />
       <BudgetCard />
       <NeedsYou />
       {!started && (

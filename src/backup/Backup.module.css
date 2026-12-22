@@ -1,0 +1,21 @@
+.sheet {
+  display: grid;
+  gap: 16px;
+}
+
+.words {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+/* "restored · undo" on home, until the app closes or something is saved. */
+.restored {
+  padding: 4px 12px 4px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 2px 10px var(--shadow);
+}

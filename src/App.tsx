@@ -11,6 +11,8 @@ import { EnvelopeSheet } from './envelopes/EnvelopeSheet.tsx'
 import { EnvelopesScreen } from './envelopes/EnvelopesScreen.tsx'
 import { EmptyState } from './screens/EmptyState.tsx'
 import { OverviewScreen, type OverviewProps } from './screens/OverviewScreen.tsx'
+import { DeleteSheet } from './backup/DeleteSheet.tsx'
+import { RestoreSheet } from './backup/RestoreSheet.tsx'
 import { ReminderFormSheet } from './reminders/ReminderFormSheet.tsx'
 import { RemindersSheet } from './reminders/RemindersSheet.tsx'
 import { SettingsSheet } from './settings/SettingsSheet.tsx'
@@ -35,6 +37,8 @@ const SHEETS: SheetRegistry = {
   arrange: ArrangeSheet,
   reminders: RemindersSheet,
   'reminder-form': ReminderFormSheet,
+  restore: RestoreSheet,
+  'delete-everything': DeleteSheet,
 }
 
 export default function App() {

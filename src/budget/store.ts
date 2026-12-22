@@ -3,12 +3,12 @@
 // the rows it reads in that same transaction and writes all or nothing. Ids come from the
 // caller (or are deterministic), so running any write twice leaves the same state.
 import { liveQuery } from 'dexie'
-import { db, SCHEMA_VERSION, type SettingsRow, type StashDb } from './db.ts'
+import { db, type SettingsRow, type StashDb } from './db.ts'
 import { deriveBudget, type Snapshot } from './derive.ts'
 import { monthOf, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
 import { tryChange } from './change.ts'
 import { toAmount, type Currency } from './money.ts'
-import { RESTORABLE, type Backup } from './backup.ts'
+import { RESTORABLE, backupOf, type Backup } from './backup.ts'
 import {
   DEFAULT_SETTINGS,
   READY,
@@ -93,8 +93,8 @@ export function createStore(stash: StashDb) {
 
   /** Every table as of now, and the marks beside them, in one read. */
   const dump = async (): Promise<{ readonly backup: Backup; readonly marks: BackupMarks }> => {
-    const { settings, envelopes, movements, reminders, marks } = await stash.transaction('r', tables, read)
-    return { backup: { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: Date.now() as Timestamp, settings, envelopes, movements, reminders }, marks }
+    const snapshot = await stash.transaction('r', tables, read)
+    return { backup: backupOf(snapshot, Date.now() as Timestamp), marks: snapshot.marks }
   }
 
   /** Inside a write transaction. */

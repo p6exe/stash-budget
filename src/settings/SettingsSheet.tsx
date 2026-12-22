@@ -7,6 +7,7 @@ import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets } from '../shell/sheets.ts'
 import { AppearanceSettings, Segments } from './AppearanceSettings.tsx'
+import { DataSettings } from './DataSettings.tsx'
 import { ReminderSettings } from './ReminderSettings.tsx'
 import { readRollover } from './rollover.ts'
 import styles from './Settings.module.css'
@@ -37,6 +38,9 @@ export function SettingsSheet() {
         <button type="button" id={ARRANGE_FROM_SETTINGS_ID} className={styles.row} aria-haspopup="dialog" onClick={() => open({ kind: 'arrange' })}>
           arrange envelopes
         </button>
+      </Section>
+      <Section title="data">
+        <DataSettings />
       </Section>
       <p className={`${controls.hint} ${styles.later}`}>{LATER}</p>
     </SheetDialog>

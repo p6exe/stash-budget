@@ -1,5 +1,6 @@
-// Getting a calendar file to the phone's Calendar. Nobody has proved yet what a Home Screen app on an
-// iPhone does with an .ics, so there are two paths, and AddToCalendar picks which one is the button.
+// Getting a file off the phone: a calendar file to Calendar, a backup to Files. Nobody has proved yet
+// what a Home Screen app on an iPhone does with an .ics, so a calendar file has two paths, and
+// AddToCalendar picks which one is the button.
 //   share   the share sheet with the file, where it takes files, else a plain download
 //   open    the file put in Cache Storage and opened at its own url, which the service worker answers
 
@@ -11,8 +12,17 @@ export type Delivered = 'shared' | 'cancelled' | 'downloaded' | 'opened'
 const fileOf = (text: string, name: string) => new File([text], `stash-${name}.ics`, { type: 'text/calendar' })
 
 /** `name` is only the file's name, which a url never carries. */
-export async function shareCalendar(text: string, name: string): Promise<Delivered> {
-  const file = fileOf(text, name)
+export function shareCalendar(text: string, name: string): Promise<Delivered> {
+  return shareFile(fileOf(text, name))
+}
+
+/** Whether the share sheet takes files here, so a button can say what to pick in it. */
+export function canShareFiles(): boolean {
+  return Boolean(navigator.canShare?.({ files: [new File([''], 'stash.json', { type: 'application/json' })] }))
+}
+
+/** The share sheet with `file`, where it takes files, else a plain download. */
+export async function shareFile(file: File): Promise<Delivered> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] })
