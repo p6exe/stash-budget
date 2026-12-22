@@ -111,6 +111,9 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
 - **Spent since last stuffed** is a bar of variable, fixed and spent, each named with its amount. Savings are left out: putting money away isn't money left to spend.
 - **Stuff** opens the Stuff sheet (2b).
 - **Needs you** (Phase 10) is a card under the budget card while a bill or reminder needs you: each from its alert day until it is paid or done, overdue ones first ("2 days late"), then by date. A row opens the reminder's form or the bill's envelope. **pay** spends a reminder's amount from its envelope today, or pays a bill, with the shared undo line; **done** marks a reminder's occurrence done, with an undo line of its own until the app closes. Missed repeats fold into the latest one. **all reminders** opens the reminders sheet. The card is gone when nothing needs you and no undo is offered.
+- **The backup nudge** (Phase 11) is the card's last row, under the title needs you, when there is data and no backup yet, or none for 14 days with a save since: "back up your budget" with "never backed up" or "last one 16 days ago", and **back up** and **later** (3 days). It is never counted on the app's icon.
+- **Install help** (Phase 11) is a card above the budget card in Safari on an iPhone or iPad when not opened from the Home Screen: "add stash to your home screen", three steps with the share and add glyphs and the app's icon, "the home screen app keeps its own data, separate from this safari tab.", and, once the tab has data, "back up here first, then restore in the app." with **back up**. **not now** hides it for 14 days. A browser with its own install prompt gets an **install** button on the card instead; other browsers see nothing.
+- **After a restore** home says "restored · undo" above the budget card until the app closes or something new is saved.
 - **The last line undoes the latest change of the day,** whatever it was: adding, editing or deleting any entry. It goes back one change at a time and ends at midnight. Edits and deletes can be taken back until the app is closed or reloaded; after that only the newest entry can.
 
 **Envelope tiles**
@@ -244,7 +247,8 @@ Settings opens as a sheet with these sections, top to bottom:
 - **Budget:** currency, a select of the two-decimal currencies by name ("US dollar (USD)"), which changes only the symbol and says so ("amounts stay the same, they are not converted."); week starts on sunday or monday, which the calendar follows at once; and the rollover switch ("carry leftovers into next month"), in since Phase 6, which says in words what will happen and from when, takes effect next month, and cancels if switched back in the same month. All three are saved in the settings row, and a failed save puts the control back and says so.
 - **Envelopes:** "arrange envelopes", the same sheet as on the home screen: reorder and archived envelopes. The groups are the three envelope kinds, so there is nothing to manage.
 - **Reminders** (Phase 10): "alert time for bills" and "alert for bills" (on the day, 1, 3 or 7 days before), which decide when bills come onto the card and the time and alarm in a bill's calendar file; the **app icon count** switch, which asks for notification permission from the tap and says in words when it is denied or not available; and **all reminders**, the sheet with bills, your reminders and done ones, and **+ new reminder**.
-- One quiet line for what comes later: backup and restore, and install help. Later phases add **Data** (backup to file, restore, CSV import, delete everything), **Privacy** (PIN lock) and **About / install help** as sections.
+- **Data** (Phase 11): **back up now**, which gives `stash-backup-YYYY-MM-DD.json` to the share sheet ("save to files or icloud drive") or downloads it, with one line under it: "never backed up", "last backup dec 20, 2026" or "changed since your last backup". **restore from a backup** opens the file picker; a file it can restore opens a sheet that says what is in it ("backup from dec 20, 2026 at 9:14 pm: 6 envelopes, 142 entries, 3 reminders. it replaces everything on this phone.") with **replace with backup** and **cancel**; one it can't says why (not a .json it can read, not a stash backup, from a newer stash, or damaged in which part and row) and changes nothing. A line says whether the phone has promised to keep the data. **delete everything** asks first, offers **back up first**, and leaves a first launch: no envelopes, the default look, no snoozes. It has no undo.
+- **About** (Phase 11): "your data stays on this phone. there is no server and no account.", the version (the short commit), the install steps again, and a link to the source on GitHub.
 
 **How the palette system works:**
 
@@ -288,11 +292,9 @@ palette = {
 | **Spend-free streak** | Motivating, and already part of the overview design |
 | **Undo toast** | "Expense deleted · undo" instead of confirmation pop-ups |
 | **Backup & restore (JSON)** | The only safety net when there's no server (essential) |
-| **CSV import** | Load bank transactions without typing |
 | **Search transactions** | "How much did I spend at Target?" |
 | **Onboarding** | Currency → first income → pick starter envelopes |
 | **Starter envelope templates** | groceries, eating out, fun money, rent, phone, emergency fund |
-| **PIN lock** | Financial data on a shared phone |
 | **Celebrations** | Confetti when a fully stuffed month is reached (a savings goal reached came with Phase 8) |
 
 ### Later / maybe
@@ -300,6 +302,8 @@ palette = {
 - Payee memory ("Shell" → gas)
 - Yearly report
 - Sinking funds (yearly bills saved monthly)
+- CSV import. Banks' files differ, every row would need an envelope picked, and typing an amount is already three taps. Not worth its size yet.
+- PIN lock. A PIN inside a web app adds little to the phone's own lock, and a forgotten PIN would lock away the only copy of the budget. Not without a real reason.
 
 ---
 
@@ -337,10 +341,12 @@ On iPhone, a PWA **cannot schedule a notification to fire later while the app is
 ### Data safety
 - Data lives only in that Home Screen app. **Deleting the app deletes the data.**
 - Ask the browser to keep the data permanently (`navigator.storage.persist()`), after the first save rather than at launch.
-- Backup to a `.json` file (Files or iCloud Drive) and restore from it, plus a "back up?" reminder every 2 weeks.
+- Backup to a `.json` file (Files or iCloud Drive) and restore from it, plus a "back up your budget" row on needs you after 14 days with changes. Settings → data says whether the phone promised to keep the data (`navigator.storage.persisted()`).
+- A Safari tab and the Home Screen app keep **separate** data on iPhone. Install help says so, and offers a backup to carry a tab's budget into the app.
 
 ### Other limits
-- No Face ID (use a PIN) and no vibration feedback on iOS web.
+- No Face ID and no vibration feedback on iOS web.
+- Updates: the service worker checks for a new version whenever the app comes to the front. It takes over at once only if nobody has touched the app since it opened or came to the front; otherwise at the next return to the front. Never while a sheet is open.
 - The app must be opened from the **Home Screen icon** for full-screen mode, the badge and offline use.
 
 ---
@@ -390,7 +396,8 @@ reminders  { id, title, amount | null, envelopeId | null,  // both or neither
 - **Paying a bill** writes one expense with the id `pay:<envelope>:<month>`, so tapping pay twice pays once. This month's is dated today, last month's on its due day. The row can be edited like any other; if it was moved to another month or envelope, paying again writes `pay:<envelope>:<month>:2` beside it.
 - **Reminders** are their own rows; bills are not stored as reminders but derived from fixed envelopes, so editing a bill never leaves a stale reminder. Occurrences are anchored to `start` and clamped in short months (the 31st is the 30th in April and the 31st again in May). **Done** moves `doneThrough` forward. **Pay** writes one expense with the id `remind:<reminder>:<occurrence>`, so a double tap pays once and undoing the payment makes it owed again. A backup carries the reminders; a schema 2 backup restores with none.
 - **A bill that wasn't owed** is a month in the fixed envelope's optional `skippedBills`. Older data simply has none, so the schema stays 2. An edit to the bill keeps it, and never makes last month's settled bill look unpaid.
-- `lastBackupAt` and the PIN hash arrive with Phase 11.
+- **Backup marks** (Phase 11): the settings row also keeps `lastBackupAt` (the `exportedAt` of the last backup handed over, or of the file restored) and `changedAt` (stamped by every write except a restore, a backup and delete everything). They are about this phone, so they are never in a backup file. No schema change: older rows simply have neither.
+- **A backup file** is the tables plus `app: "stash"`, `format: "stash-backup"`, `schema`, the version, `exportedAt` and the look (`stash.appearance`), pretty-printed. A restore checks every row with the store's own checks first, accepts schema 2 and 3, and writes all tables in one transaction; undo puts back what was there, look included.
 
 **Derived values** are calculated from `(data, today)`, never stored, so they can't drift:
 - `readyToStuff` = income − stuffing + moves back to ready + leftovers returned at month start. It can go negative.
@@ -481,10 +488,11 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 - ✅ **Done when:** the phone bill reminder shows up as a real iPhone Calendar alert. Proven in code by unit tests of the occurrences (short months, Feb 29, every 2 weeks), the alert days, needs you's order and the .ics (golden files, folding, escaping, and an RRULE expander that matches the app's dates for a year), and by the verify-stash `reminders` journey in WebKit, light and dark: making a monthly reminder, its file through a stubbed share sheet, a reload, its alert day, pay and undo, done and undo, a bill following the alert setting, overview's day, delete and undo, the file served from the cache, the badge granted, denied and missing, and 320px. The `storage` journey proves schema 3. The Calendar alert itself needs a real iPhone.
 
 ### Phase 11: PWA install, offline & backup
-- Manifest, icons, splash screen, service worker (works fully offline).
-- An "add to home screen" guide that appears when the app is opened in a Safari tab.
-- Backup and restore as JSON, persistent storage, backup nudge; optional CSV import and PIN lock.
-- ✅ **Done when:** it works in airplane mode and a backup restores perfectly.
+- Manifest (id and scope `/stash-budget/`), PNG icons drawn from `public/icon.svg` by `scripts/icons.mjs` (192, 512, a maskable 512, and an opaque 180 apple-touch-icon), splash screens for 8 iPhone sizes in light and dark, and a service worker that precaches the app, its fonts and its icons (not the splash screens: each phone uses one). The status bar stays `default`, which takes the theme-color: black-translucent's white clock disappears on the light palettes.
+- Updates wait for a safe moment instead of reloading under someone.
+- Install help on home in a Safari tab and in settings → about.
+- Backup and restore as JSON with undo, the files it refuses, what the phone promised about keeping data, the backup nudge, and delete everything. CSV import and PIN lock moved to later / maybe.
+- ✅ **Done when:** it works in airplane mode and a backup restores perfectly. Proven in code by unit tests of the backup file and every reason a file is refused (row checks, schemas 2 and 3, a round trip through the store), the backup status and nudge days, install detection from user agents, and the update moments; and by verify-stash journeys in WebKit, light and dark: `backup` (a file through a stubbed share sheet, restore through the real file input, undo, four refused files, the nudge on day 14 and later, delete everything, 320px), `install` (the card in a Safari tab, not now for 14 days, none when installed, the install prompt elsewhere, about, and every icon and splash screen at its size), `update` (a second build deployed under the preview waits through an open sheet, then takes over), and `pwa-offline` (from a cold start offline: income, stuffing, an expense, a backup file, a reload). Adding to the Home Screen, the splash at launch, saving to and restoring from Files, and whether iOS grants persistence need a real iPhone.
 
 ### Phase 12: Polish & sharing
 - Onboarding, sheet and tab animations, confetti, undo toasts.
