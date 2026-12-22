@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
+import { APPLE_TOUCH_ICON, MANIFEST_ICONS, SCREENS, splashFile, splashMedia, type SplashScheme } from './src/pwa/assets.ts'
 import { BOOT_SCRIPT, DEFAULT_APPEARANCE, themeFor } from './src/theme/appearance.ts'
 
 const { css, colors } = themeFor(DEFAULT_APPEARANCE)
@@ -15,6 +16,24 @@ function theme(): Plugin {
       { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: colors[0] }, injectTo: 'head' },
       { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: colors[1] }, injectTo: 'head' },
       { tag: 'script', children: BOOT_SCRIPT, injectTo: 'head' },
+    ],
+  }
+}
+
+// What a Home Screen install shows before the app has drawn anything: scripts/icons.mjs draws them.
+// Dark comes first, so a phone that takes the first match only takes it in dark mode.
+function homeScreen(): Plugin {
+  let base = '/'
+  return {
+    name: 'stash-home-screen',
+    configResolved: (config) => {
+      base = config.base
+    },
+    transformIndexHtml: () => [
+      { tag: 'link', attrs: { rel: 'apple-touch-icon', href: base + APPLE_TOUCH_ICON.file }, injectTo: 'head' },
+      ...(['dark', 'light'] as const satisfies readonly SplashScheme[]).flatMap((scheme) =>
+        SCREENS.map((screen) => ({ tag: 'link', attrs: { rel: 'apple-touch-startup-image', media: splashMedia(screen, scheme), href: base + splashFile(screen, scheme) }, injectTo: 'head' as const })),
+      ),
     ],
   }
 }
@@ -42,12 +61,16 @@ export default defineConfig({
   plugins: [
     react(),
     theme(),
+    homeScreen(),
     noDevSeed(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icon.svg'],
+      // The manifest's icons are precached too. The splash screens are not: each phone wants only one,
+      // and iOS fetches it when the app is added to the Home Screen, online.
+      includeAssets: ['favicon.svg', 'icon.svg', APPLE_TOUCH_ICON.file],
       workbox: {
         // The default pattern leaves fonts out, so an offline launch would fall back to system fonts.
+        // No png, so splash/ stays out.
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         // "open it directly" puts a calendar file in this cache and goes to its url. Only the cache
         // answers it, never the app shell.
@@ -59,12 +82,16 @@ export default defineConfig({
         short_name: 'Stash',
         description: 'Envelope budgeting that lives on your phone.',
         display: 'standalone',
-        start_url: '.',
-        // A manifest cannot follow light/dark, so the splash uses the light palette.
+        id: '/stash-budget/',
+        scope: '/stash-budget/',
+        start_url: '/stash-budget/',
+        // A manifest cannot follow light/dark, so Android's splash uses the light palette. iOS uses the startup images.
         background_color: colors[0],
         theme_color: colors[0],
-        // TODO (Phase 11): add 192px and 512px PNG icons and an apple-touch-icon.
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          ...MANIFEST_ICONS.map(({ file, size, purpose }) => ({ src: file, sizes: `${size}x${size}`, type: 'image/png', purpose })),
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
       },
     }),
   ],
