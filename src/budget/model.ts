@@ -300,6 +300,14 @@ export type Settings = {
 }
 // Appearance is not here: the theme module keeps it in localStorage so first paint knows it.
 
+/** What this phone knows about backups. Kept beside the settings, in no backup file. */
+export type BackupMarks = {
+  /** The exportedAt of the last backup made here, or of the file last restored. */
+  readonly lastBackupAt?: Timestamp
+  /** When the budget last changed. */
+  readonly changedAt?: Timestamp
+}
+
 export const DEFAULT_SETTINGS: Settings = { currency: DEFAULT_CURRENCY, weekStart: 0, rollover: [], reminderTime: '09:00' as ClockTime, reminderLead: 1 }
 
 /** Whether leftovers carry into month `into` from the month before. */

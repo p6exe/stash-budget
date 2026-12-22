@@ -65,13 +65,20 @@ export function storedFor(choice: Appearance): Stored {
 export function parseStored(raw: string | null): Appearance {
   try {
     const { v, choice } = JSON.parse(raw ?? 'null') ?? {}
-    if (v !== VERSION || !MODES.includes(choice?.mode)) return DEFAULT_APPEARANCE
-    const light = parseSide(choice.light)
-    const dark = parseSide(choice.dark)
-    return light && dark ? { mode: choice.mode, light, dark } : DEFAULT_APPEARANCE
+    return (v === VERSION && parseAppearance(choice)) || DEFAULT_APPEARANCE
   } catch {
     return DEFAULT_APPEARANCE
   }
+}
+
+/** A choice from anywhere outside the app, such as a backup file. null unless every part of it is one. */
+export function parseAppearance(choice: unknown): Appearance | null {
+  if (typeof choice !== 'object' || choice === null) return null
+  const { mode, light, dark } = choice as Record<string, unknown>
+  if (!MODES.includes(mode as Mode)) return null
+  const lightSide = parseSide(light)
+  const darkSide = parseSide(dark)
+  return lightSide && darkSide ? { mode: mode as Mode, light: lightSide, dark: darkSide } : null
 }
 
 function parseSide(side: unknown): Side | null {

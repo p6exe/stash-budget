@@ -3,11 +3,12 @@
 // the rows it reads in that same transaction and writes all or nothing. Ids come from the
 // caller (or are deterministic), so running any write twice leaves the same state.
 import { liveQuery } from 'dexie'
-import { db, SCHEMA_VERSION, type StashDb } from './db.ts'
+import { db, SCHEMA_VERSION, type SettingsRow, type StashDb } from './db.ts'
 import { deriveBudget, type Snapshot } from './derive.ts'
 import { monthOf, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
 import { tryChange } from './change.ts'
 import { toAmount, type Currency } from './money.ts'
+import { RESTORABLE, type Backup } from './backup.ts'
 import {
   DEFAULT_SETTINGS,
   READY,
@@ -18,6 +19,7 @@ import {
   reminderPaymentId,
   withRollover,
   withSkippedBill,
+  type BackupMarks,
   type Change,
   type ClockTime,
   type LeadDays,
@@ -28,7 +30,6 @@ import {
   type EnvelopeDraft,
   type EnvelopeId,
   type EnvelopeKind,
-  type Movement,
   type MovementId,
   type Receipt,
   type Rejection,
@@ -43,21 +44,6 @@ export class RecordError extends Error {
     this.rejection = rejection
   }
 }
-
-/** A straight dump of every table, JSON-safe as is. Phase 11 adds the file picker and parsing. */
-export type Backup = {
-  readonly format: 'stash-backup'
-  readonly schema: number
-  readonly exportedAt: Timestamp
-  readonly settings: Settings
-  readonly envelopes: readonly Envelope[]
-  readonly movements: readonly Movement[]
-  /** Schema 3 on. A schema 2 backup has none. */
-  readonly reminders?: readonly Reminder[]
-}
-
-/** The schemas restoreBackup reads. Schema 2 is schema 3 without reminders. */
-const RESTORABLE = [2, SCHEMA_VERSION]
 
 export type BudgetLoad =
   | { readonly status: 'opening' }
@@ -77,27 +63,39 @@ export function createStore(stash: StashDb) {
 
   const tables = [stash.settings, stash.envelopes, stash.movements, stash.reminders]
 
-  const read = async (): Promise<Snapshot & { reminders: readonly Reminder[] }> => {
+  const read = async (): Promise<Snapshot & { reminders: readonly Reminder[]; marks: BackupMarks }> => {
     const [row, envelopes, movements, reminders] = await Promise.all([stash.settings.get('app'), stash.envelopes.toArray(), stash.movements.toArray(), stash.reminders.toArray()])
-    const { id: _id, ...settings } = row ?? { id: 'app' }
-    return { settings: { ...DEFAULT_SETTINGS, ...settings }, envelopes, movements, reminders }
+    const { id: _id, lastBackupAt, changedAt, ...settings } = row ?? { id: 'app' }
+    return { settings: { ...DEFAULT_SETTINGS, ...settings }, envelopes, movements, reminders, marks: marksOf({ lastBackupAt, changedAt }) }
   }
 
   const activeOf = async (kind: EnvelopeKind) =>
     (await stash.envelopes.filter((e) => e.kind === kind && !e.archived).toArray()).sort((a, b) => a.order - b.order)
 
-  const write = async <T>(work: () => Promise<T>): Promise<T> => {
-    const result = await stash.transaction('rw', tables, work)
+  /** The settings row with `edit` made, in a write. */
+  const editRow = async (edit: (row: SettingsRow) => SettingsRow): Promise<void> => {
+    await stash.settings.put(edit({ ...DEFAULT_SETTINGS, ...(await stash.settings.get('app')), id: 'app' }))
+  }
+
+  /** `stamp`: it changes the budget, so a backup made before it no longer holds everything. */
+  const write = async <T>(work: () => Promise<T>, { stamp = true } = {}): Promise<T> => {
+    const result = await stash.transaction('rw', tables, async () => {
+      const done = await work()
+      if (stamp) await editRow((row) => ({ ...row, changedAt: Date.now() as Timestamp }))
+      return done
+    })
     afterWrite()
     return result
   }
 
   /** The settings row with `edit` made, from the defaults if there is no row yet. */
-  const putSettings = (edit: (settings: Settings) => Partial<Settings>) =>
-    write(async () => {
-      const settings = { ...DEFAULT_SETTINGS, ...(await stash.settings.get('app')), id: 'app' as const }
-      await stash.settings.put({ ...settings, ...edit(settings) })
-    })
+  const putSettings = (edit: (settings: Settings) => Partial<Settings>) => write(() => editRow((row) => ({ ...row, ...edit(row) })))
+
+  /** Every table as of now, and the marks beside them, in one read. */
+  const dump = async (): Promise<{ readonly backup: Backup; readonly marks: BackupMarks }> => {
+    const { settings, envelopes, movements, reminders, marks } = await stash.transaction('r', tables, read)
+    return { backup: { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: Date.now() as Timestamp, settings, envelopes, movements, reminders }, marks }
+  }
 
   /** Inside a write transaction. */
   const apply = async (change: Change, today: LocalDate): Promise<Receipt> => {
@@ -291,24 +289,40 @@ export function createStore(stash: StashDb) {
     /** How early bills alert. */
     setReminderLead: (reminderLead: LeadDays) => putSettings(() => ({ reminderLead })),
 
-    exportBackup: async (): Promise<Backup> => {
-      const { settings, envelopes, movements, reminders } = await stash.transaction('r', tables, read)
-      return { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: Date.now() as Timestamp, settings, envelopes, movements, reminders }
-    },
+    dump,
 
-    /** Replace everything with a backup, atomically. The dev seed loads through here too. */
-    restoreBackup: (backup: Backup) =>
-      write(async () => {
-        if (!RESTORABLE.includes(backup.schema)) throw new Error(`backup schema ${backup.schema} is not one of ${RESTORABLE.join(', ')}`)
-        await Promise.all(tables.map((table) => table.clear()))
-        await Promise.all([
-          stash.settings.put({ ...DEFAULT_SETTINGS, ...backup.settings, id: 'app' }),
-          stash.envelopes.bulkPut([...backup.envelopes]),
-          stash.movements.bulkPut([...backup.movements]),
-          stash.reminders.bulkPut([...(backup.reminders ?? [])]),
-        ])
-      }),
+    exportBackup: async (): Promise<Backup> => (await dump()).backup,
+
+    /**
+     * Replace everything with a backup, atomically, and the marks with `marks`. Restoring is not a
+     * change since a backup. The dev seed loads through here too.
+     */
+    restoreBackup: (backup: Backup, marks: BackupMarks = {}) =>
+      write(
+        async () => {
+          if (!RESTORABLE.includes(backup.schema)) throw new Error(`backup schema ${backup.schema} is not one of ${RESTORABLE.join(', ')}`)
+          await Promise.all(tables.map((table) => table.clear()))
+          await Promise.all([
+            stash.settings.put({ ...DEFAULT_SETTINGS, ...backup.settings, ...marksOf(marks), id: 'app' }),
+            stash.envelopes.bulkPut([...backup.envelopes]),
+            stash.movements.bulkPut([...backup.movements]),
+            stash.reminders.bulkPut([...(backup.reminders ?? [])]),
+          ])
+        },
+        { stamp: false },
+      ),
+
+    /** A backup reached the phone's files: it holds everything as of `exportedAt`. */
+    markBackedUp: (exportedAt: Timestamp) => write(() => editRow((row) => ({ ...row, lastBackupAt: exportedAt })), { stamp: false }),
+
+    /** Every row of every table, gone. There is no undo. */
+    deleteEverything: () => write(() => Promise.all(tables.map((table) => table.clear())), { stamp: false }),
   }
+}
+
+/** Only the marks that are set, so a stored row never holds an undefined. */
+function marksOf({ lastBackupAt, changedAt }: BackupMarks): BackupMarks {
+  return { ...(lastBackupAt !== undefined && { lastBackupAt }), ...(changedAt !== undefined && { changedAt }) }
 }
 
 /**

@@ -5,7 +5,7 @@ import { addDays, addMonthsToDate, firstDayOf, monthOf, type DayOfMonth, type Lo
 import { toAmount, toCents, type Amount } from './money.ts'
 import { DEFAULT_SETTINGS, type ClockTime, type Envelope, type EnvelopeId, type Movement, type MovementId, type Reminder, type ReminderId, type Timestamp } from './model.ts'
 import { SCHEMA_VERSION } from './db.ts'
-import type { Backup } from './store.ts'
+import type { Backup } from './backup.ts'
 
 export const SEED_MARKER = 'stash-dev-seed'
 

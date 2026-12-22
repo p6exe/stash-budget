@@ -19,6 +19,7 @@ import {
   type EnvelopeId,
   type EnvelopeKind,
   type FixedEnvelope,
+  type BackupMarks,
   type Expense,
   type Movement,
   type Pot,
@@ -40,6 +41,8 @@ export type Snapshot = {
   readonly movements: readonly Movement[]
   /** Any order. Left out, there are none. */
   readonly reminders?: readonly Reminder[]
+  /** When this phone last backed up and last changed. Nothing derived reads it. */
+  readonly marks?: BackupMarks
 }
 
 /** The budget as of `today`. Immutable; rebuilt when the data or the day changes. */

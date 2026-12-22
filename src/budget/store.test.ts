@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StashDb } from './db.ts'
-import { createStore, RecordError, type Backup, type BudgetLoad } from './store.ts'
+import type { Backup } from './backup.ts'
+import { createStore, RecordError, type BudgetLoad } from './store.ts'
 import { deriveBudget, type FixedView } from './derive.ts'
 import type { LocalDate, MonthKey } from './dates.ts'
 import { toAmount, toCents, type Amount } from './money.ts'
@@ -76,7 +77,7 @@ async function withEnvelopes() {
 
 describe('opening', () => {
   it('starts empty with default settings, at schema version 3', async () => {
-    expect(await store.load()).toEqual({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [] })
+    expect(await store.load()).toEqual({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [], marks: {} })
     expect(stash.verno).toBe(3)
     expect(stash.tables.map((t) => t.name).sort()).toEqual(['envelopes', 'movements', 'reminders', 'settings'])
   })
@@ -299,13 +300,17 @@ describe('undo', () => {
     await withEnvelopes()
     await record(TODAY, income(10000))
     const { now } = await record(TODAY, ...stuffDrafts(newEntryId(), into([groceries, 6000], [rent, 4000]), TODAY))
-    const before = await store.load()
+    const rows = async () => {
+      const { marks: _changed, ...rest } = await store.load()
+      return rest
+    }
+    const before = await rows()
     tick()
     const deleted = await store.change(deleting(now), TODAY)
     tick()
     await store.change(undoing(deleted), TODAY)
     await store.change(undoing(deleted), TODAY)
-    expect(await store.load()).toEqual(before)
+    expect(await rows()).toEqual(before)
   })
 
   it('puts a deleted move back even while its source is already below zero', async () => {
@@ -628,6 +633,62 @@ describe('backup', () => {
   })
 })
 
+describe('what this phone knows about backups', () => {
+  const marks = async () => (await store.load()).marks
+
+  it('stamps every write to the budget, but not a restore, a backup or deleting everything', async () => {
+    expect(await marks()).toEqual({})
+    await withEnvelopes()
+    expect(await marks()).toEqual({ changedAt: NOW })
+    vi.setSystemTime(NOW + 1000)
+    await record(TODAY, income(100))
+    expect(await marks()).toEqual({ changedAt: NOW + 1000 })
+    vi.setSystemTime(NOW + 2000)
+    await store.setCurrency('EUR')
+    expect(await marks()).toEqual({ changedAt: NOW + 2000 })
+
+    vi.setSystemTime(NOW + 3000)
+    await store.markBackedUp((NOW + 2500) as Timestamp)
+    expect(await marks()).toEqual({ changedAt: NOW + 2000, lastBackupAt: NOW + 2500 })
+    await rejection(record(TODAY, stuff(groceries, 1_000_000)))
+    expect(await marks()).toEqual({ changedAt: NOW + 2000, lastBackupAt: NOW + 2500 })
+  })
+
+  it('keeps them out of the settings and of every backup', async () => {
+    await withEnvelopes()
+    await store.markBackedUp(NOW as Timestamp)
+    const { backup, marks: dumped } = await store.dump()
+    expect(backup.settings).toEqual(DEFAULT_SETTINGS)
+    expect(dumped).toEqual({ changedAt: NOW, lastBackupAt: NOW })
+    expect((await store.load()).settings).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('takes the marks a restore is given, and only those', async () => {
+    await withEnvelopes()
+    const { backup, marks: before } = await store.dump()
+    vi.setSystemTime(NOW + 5000)
+    await store.restoreBackup(backupOf({}), { lastBackupAt: 42 as Timestamp })
+    expect(await marks()).toEqual({ lastBackupAt: 42 })
+    await store.restoreBackup(backup, before)
+    expect(await marks()).toEqual(before)
+    expect((await store.load()).envelopes).toEqual(backup.envelopes)
+  })
+})
+
+describe('deleteEverything', () => {
+  it('leaves an empty database, marks and all, which opens as a first launch', async () => {
+    await withEnvelopes()
+    await record(TODAY, income(5000))
+    await store.saveReminder({ id: newReminderId(), title: 'water the plants', amount: null, envelopeId: null, start: TODAY, time: '09:00' as ClockTime, repeat: 'weekly', leadDays: 0, active: true }, TODAY)
+    await store.setCurrency('EUR')
+    await store.markBackedUp(NOW as Timestamp)
+    await store.deleteEverything()
+    await store.deleteEverything()
+    for (const table of stash.tables) expect(await table.count()).toBe(0)
+    expect(await store.load()).toEqual({ settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [], marks: {} })
+  })
+})
+
 describe('persistent storage', () => {
   it('is requested once, after the first successful write, never at load or after a rejected write', async () => {
     const persist = vi.fn(async () => true)
@@ -655,7 +716,7 @@ describe('watch', () => {
     const loads: BudgetLoad[] = []
     const stop = store.watch((load) => loads.push(load))
     await next(loads, 1)
-    expect(loads[0]).toEqual({ status: 'ready', snapshot: { settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [] } })
+    expect(loads[0]).toEqual({ status: 'ready', snapshot: { settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [], marks: {} } })
     await store.saveEnvelope(groceries, TODAY)
     await next(loads, 2)
     const last = loads.at(-1)!

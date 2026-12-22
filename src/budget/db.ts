@@ -2,13 +2,14 @@
 // Rows are the domain types from model.ts; the only storage-only shape is the settings key.
 import Dexie, { type Table, type Transaction } from 'dexie'
 import { localDateOf, type LocalDate } from './dates.ts'
-import { flowOf, isEnvelopeId, type Envelope, type EnvelopeId, type Movement, type MovementId, type Reminder, type ReminderId, type Settings } from './model.ts'
+import { flowOf, isEnvelopeId, type BackupMarks, type Envelope, type EnvelopeId, type Movement, type MovementId, type Reminder, type ReminderId, type Settings } from './model.ts'
 
 export const DB_NAME = 'stash'
 /** Backups carry it. Never edit a shipped version(n): add version(n + 1) with an upgrade. */
 export const SCHEMA_VERSION = 3
 
-export type SettingsRow = Settings & { readonly id: 'app' }
+/** The marks share the row, so they needed no schema change. */
+export type SettingsRow = Settings & BackupMarks & { readonly id: 'app' }
 
 export class StashDb extends Dexie {
   envelopes!: Table<Envelope, EnvelopeId>
