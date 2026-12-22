@@ -113,3 +113,19 @@ export const CloseIcon = () => (
     <path d="M6 6l12 12M18 6 6 18" />
   </Icon>
 )
+
+/** iOS Safari's share button: a box with an arrow out of its top. */
+export const ShareIcon = () => (
+  <Icon>
+    <path d="M12 3.5v11M8 7l4-4 4 4" />
+    <path d="M8.5 10H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1.5" />
+  </Icon>
+)
+
+/** "Add to Home Screen" in the share sheet: a plus in a rounded square. */
+export const AddSquareIcon = () => (
+  <Icon>
+    <rect x="4" y="4" width="16" height="16" rx="4" />
+    <path d="M12 8.5v7M8.5 12h7" />
+  </Icon>
+)

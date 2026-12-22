@@ -7,12 +7,13 @@ import controls from '../shell/controls.module.css'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets } from '../shell/sheets.ts'
 import { AppearanceSettings, Segments } from './AppearanceSettings.tsx'
+import { AboutSettings } from './AboutSettings.tsx'
 import { DataSettings } from './DataSettings.tsx'
 import { ReminderSettings } from './ReminderSettings.tsx'
 import { readRollover } from './rollover.ts'
 import styles from './Settings.module.css'
 import { useSettingSave } from './useSettingSave.ts'
-import { CURRENCY_HINT, LATER, currencyName, weekdayName } from './words.ts'
+import { CURRENCY_HINT, currencyName, weekdayName } from './words.ts'
 
 const ARRANGE_FROM_SETTINGS_ID = 'settings-arrange'
 const WEEK_STARTS: readonly Weekday[] = [0, 1]
@@ -42,7 +43,9 @@ export function SettingsSheet() {
       <Section title="data">
         <DataSettings />
       </Section>
-      <p className={`${controls.hint} ${styles.later}`}>{LATER}</p>
+      <Section title="about">
+        <AboutSettings />
+      </Section>
     </SheetDialog>
   )
 }

@@ -24,5 +24,3 @@ export function weekdayName(day: Weekday, locale?: string): string {
 export function nudgeWords(scheme: Scheme): string {
   return `made a little ${scheme === 'light' ? 'darker' : 'lighter'} so it stays readable`
 }
-
-export const LATER = 'install help comes later.'
