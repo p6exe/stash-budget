@@ -217,6 +217,9 @@ async function run(args) {
   if (!device) throw new Error(`Unknown Playwright device "${deviceName}"`)
   const { defaultBrowserType: _ignored, ...deviceOptions } = device
   const context = await browser.newContext({ ...deviceOptions, colorScheme })
+  // Stash is used from the Home Screen, so by default the page is the installed app, as Safari tells it
+  // (navigator.standalone). A journey about the Safari tab says meta.installed = false.
+  if (meta.installed !== false) await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }))
   await context.tracing.start({ screenshots: true, snapshots: true })
   const page = await context.newPage()
   page.on('console', (m) => fs.appendFileSync(consoleLog, `[${m.type()}] ${m.text()}\n`))
@@ -262,10 +265,27 @@ async function run(args) {
     log(`ok: ${msg}`)
   }
 
+  // Builds the app again over the running preview, as a deploy to GitHub Pages would: into a folder of
+  // its own, then swapped in whole. `version` names the build; leave it out to rebuild this commit as
+  // launch did. Preview serves from disk on every request, so the next fetch gets the new build.
+  const redeploy = (version) => {
+    if (instance.mode !== 'preview') throw new Error('redeploy needs a preview instance')
+    const next = path.join(VERIFY_DIR, 'redeploy-dist')
+    const dist = path.join(ROOT, 'dist')
+    fs.rmSync(next, { recursive: true, force: true })
+    const env = { ...process.env }
+    if (version) env.STASH_VERSION = version
+    else delete env.STASH_VERSION
+    execSync(`npx vite build --outDir "${next}" --emptyOutDir`, { cwd: ROOT, env, stdio: ['ignore', 'ignore', 'inherit'] })
+    fs.rmSync(dist, { recursive: true, force: true })
+    fs.renameSync(next, dist)
+    log(`redeployed ${version ?? 'this commit'} over the preview`)
+  }
+
   console.log(`Running ${name} on ${browserName} as "${deviceName}" (${colorScheme}) against ${instance.url}`)
   const result = { journey: journeyPath, browser: browserName, device: deviceName, colorScheme, url: instance.url, mode: instance.mode, commit: instance.commit, dirty: instance.dirty, passed: false, error: null, pageErrors }
   try {
-    await journey.default({ page, context, browser, url: instance.url, shot, aria, log, check, until })
+    await journey.default({ page, context, browser, url: instance.url, shot, aria, log, check, until, redeploy })
     if (pageErrors.length) throw new Error(`Uncaught page errors: ${pageErrors.join(' | ')}`)
     result.passed = true
   } catch (e) {

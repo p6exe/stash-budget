@@ -80,7 +80,8 @@ export default async function ({ page, browser, url, shot, aria, check, log, unt
   await app.addIncome('500')
   await app.stuff({ groceries: '300', 'phone bill': '12.50' })
   await groceriesHas('$300.00')
-  check((await needs.count()) === 0, 'nothing needs you on dec 10, so there is no card')
+  check((await needsRows()).length === 0, 'nothing is due on dec 10')
+  check((await needs.getByRole('listitem').allInnerTexts()).every((row) => row.includes('back up your budget')), 'so the card holds only the backup nudge, as it would with no reminders at all')
 
   // ---- make one --------------------------------------------------------------------------
   await openReminders()

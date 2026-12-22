@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 10 of docs/PLAN.md are in. Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 11 of docs/PLAN.md are in. Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -14,6 +14,7 @@ This directory is the maintained source for verifying what a Stash user can see 
 
 - Run journeys with `npm run verify -s -- run .claude/skills/verify-stash/journeys/<feature>.mjs`.
 - Default to WebKit as an iPhone 15. Use `--browser chromium` only to compare, and say so.
+- The page is the installed app (`navigator.standalone` is true), as on a Home Screen. A journey about the Safari tab sets `meta.installed = false` ([install help](./install.md)).
 - Prefer ARIA roles and accessible names (`getByRole`, `getByLabel`), using the app's exact lowercase labels.
 - Treat commands as literal; keep quoted names unchanged.
 - After anything that saves, wait with `until`, never a fixed sleep. The money journeys share `scripts/app.mjs`, which adds envelopes, income, stuffings, expenses and moves, reads the card and tiles, and checks with `addsUp` that they total what came in less what was spent, all through the same UI a person uses.
@@ -54,5 +55,8 @@ Keep implementation details out. Name only user paths, stable handles, required 
 - [Sheets](./sheets.md) covers the sheets + and ⋯ open: opening, closing, focus and the one-sheet rule.
 - [Color scheme](./color-scheme.md) covers following the phone's light/dark setting with the default palettes.
 - [Appearance](./appearance.md) covers the settings sheet: light or dark over the phone's setting, the palettes and a custom accent for each side, the preview, a restart with no flash, currency, week start and arrange envelopes.
-- [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker and opening with no network.
+- [Install & offline](./pwa-offline.md) covers the web app manifest, the service worker, opening with no network, and budgeting and backing up from an offline cold start.
+- [Install help](./install.md) covers home's "add stash to your home screen" card in an iPhone's Safari, the install button elsewhere, settings → about, and the icons and splash screens the build serves.
+- [Backup & restore](./backup.md) covers settings → data: back up to a file, restore one with undo, the files it refuses, the needs-you nudge, and delete everything.
+- [Updates](./update.md) covers a new version waiting for a safe moment: never under an open sheet, and taking over when the app next comes to the front.
 - [On-device storage](./storage.md) covers the IndexedDB database (schema 3) opening online and offline, and the dev seed staying out of production.

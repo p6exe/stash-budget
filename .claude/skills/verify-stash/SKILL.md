@@ -46,7 +46,7 @@ Defaults: `webkit`, device `iPhone 15` (390×664 viewport, touch, mobile user ag
 Journey shape:
 
 ```js
-export default async function ({ page, context, browser, url, shot, aria, log, check, until }) {
+export default async function ({ page, context, browser, url, shot, aria, log, check, until, redeploy }) {
   await page.goto(url)                                            // url = the app root, with the /stash-budget/ base
   await page.getByRole('button', { name: 'stuff' }).click()        // act through roles and accessible names
   check(await page.getByText('ready to stuff').isVisible(), 'budget card is showing')
@@ -62,6 +62,7 @@ export default async function ({ page, context, browser, url, shot, aria, log, c
 - To prove a value was saved, reload the page (or open it in a second page of the same `context`) and read it back from the screen. A toast or a status message alone is not proof.
 - Dates: the app reads today from the device. Pin it with `await page.clock.setFixedTime(new Date('2026-12-20T12:00:00'))` before `page.goto`, and set it again then reload to move time on. That is environment emulation, like the color scheme, not a test hook (see journeys/envelopes.mjs).
 - Offline: `await context.setOffline(true)` (works in preview mode only, once the service worker controls the page; see journeys/pwa-offline.mjs).
+- A new deploy: `redeploy('name')` builds the app again into `dist`, with settings → about saying `version name`, under the running preview; `redeploy()` puts this commit's build back. Preview reads `dist` on every request, so the next fetch of `sw.js` finds the new version. A journey that redeploys changes what every other running journey is served, so run it alone (see journeys/update.mjs).
 - Existing journeys live in `journeys/`, one per feature in `features/`. Add a journey whenever you add a feature file.
 
 ## Evidence
