@@ -56,16 +56,17 @@ export default async function ({ page, context, url, shot, check, log, until }) 
   await shot('offline')
 
   // ---- a cold start with no network ---------------------------------------------------------
-  await page.close()
-  const cold = await context.newPage()
+  // Leave the app for a blank page and come back, so nothing of the last load is left in memory.
+  const cold = page
   await cold.addInitScript(stubShare)
+  await cold.goto('about:blank')
   const app = driveApp({ page: cold, until }, '2026-12-20T12:00:00')
   await app.tick()
   await cold.goto(url)
   await cold.getByRole('heading', { level: 2, name: 'no envelopes yet' }).waitFor({ timeout: 5000 })
-  check(await cold.evaluate(() => !navigator.onLine), 'a new page opens with the network still off')
+  check(await cold.evaluate(() => !navigator.onLine), 'the app opens again from nothing with the network still off')
   check(await nunitoLoaded(cold), 'Nunito 900 loads from the cache on a cold start too')
-  check(await cold.evaluate(() => getComputedStyle(document.body).backgroundColor) !== 'rgba(0, 0, 0, 0)', 'the boot theme is there: the page has its background')
+  check(await cold.evaluate(() => getComputedStyle(document.documentElement).backgroundColor) !== 'rgba(0, 0, 0, 0)', 'the boot theme is there: the page has its background')
   await app.makeEnvelope('add groceries', {})
   await app.addIncome('500')
   await app.stuff({ groceries: '200' })
