@@ -7,11 +7,13 @@ import '@fontsource/inter/latin-600.css'
 import '@fontsource/jetbrains-mono/latin-500.css'
 import './index.css'
 import App from './App.tsx'
+import { startUpdates } from './pwa/register.ts'
 import { startAppearance } from './theme/live.ts'
 
 if (import.meta.env.DEV) await import('./budget/dev.ts').then((dev) => dev.applyDevUrl())
 
 startAppearance()
+if (import.meta.env.PROD) startUpdates()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

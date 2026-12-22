@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -5,6 +6,16 @@ import { APPLE_TOUCH_ICON, MANIFEST_ICONS, SCREENS, splashFile, splashMedia, typ
 import { BOOT_SCRIPT, DEFAULT_APPEARANCE, themeFor } from './src/theme/appearance.ts'
 
 const { css, colors } = themeFor(DEFAULT_APPEARANCE)
+
+/** STASH_VERSION wins, so the update journey can build a second version of the same commit. */
+function version(): string {
+  if (process.env.STASH_VERSION) return process.env.STASH_VERSION
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return 'dev'
+  }
+}
 
 // Baked into index.html so the first paint already has the default theme, and the boot script, before
 // the app's script, swaps in a stored one. The boot script expects the light meta first.
@@ -58,20 +69,25 @@ export default defineConfig({
   test: { include: ['src/**/*.test.{ts,tsx}'] },
   // GitHub Pages serves the app at https://p6exe.github.io/stash-budget/
   base: '/stash-budget/',
+  define: { __STASH_VERSION__: JSON.stringify(version()) },
   plugins: [
     react(),
     theme(),
     homeScreen(),
     noDevSeed(),
     VitePWA({
-      registerType: 'autoUpdate',
-      // The manifest's icons are precached too. The splash screens are not: each phone wants only one,
-      // and iOS fetches it when the app is added to the Home Screen, online.
-      includeAssets: ['favicon.svg', 'icon.svg', APPLE_TOUCH_ICON.file],
+      // A new version waits for a safe moment (src/pwa/update.ts), never reloading under someone typing.
+      registerType: 'prompt',
+      injectRegister: false,
+      // The svgs come in by globPatterns and the manifest's icons by themselves. The splash screens stay
+      // out: each phone wants only one, and iOS fetches it when the app is added to the Home Screen, online.
+      includeAssets: [APPLE_TOUCH_ICON.file],
       workbox: {
         // The default pattern leaves fonts out, so an offline launch would fall back to system fonts.
         // No png, so splash/ stays out.
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        // Only the first install takes the page at once. An update waits for SKIP_WAITING from the page.
+        clientsClaim: true,
         // "open it directly" puts a calendar file in this cache and goes to its url. Only the cache
         // answers it, never the app shell.
         navigateFallbackDenylist: [/\/calendar\//],
