@@ -54,6 +54,16 @@
   }
 }
 
+/* A row whose title is a sentence (the backup nudge) puts its chips under it at any width. */
+.alert.stacked {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline-end: 0;
+}
+
+.stacked .chips {
+  padding: 0 10px 10px 14px;
+}
+
 /* ---- the home card ------------------------------------------------------------------ */
 
 .card {

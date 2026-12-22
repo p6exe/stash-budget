@@ -16,7 +16,7 @@ export function NudgeRow({ nudge }: { nudge: Nudge }) {
   const { title, when } = nudgeWords(nudge)
   return (
     <div className={reminders.alertBox}>
-      <div className={reminders.alert}>
+      <div className={`${reminders.alert} ${reminders.stacked}`}>
         <div className={history.row}>
           <span className={history.emoji} aria-hidden="true">
             💾
