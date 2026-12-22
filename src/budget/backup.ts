@@ -2,7 +2,7 @@
 // parseBackup trusts nothing in it: every row has to pass what the store asks of a write, and the
 // budget it makes has to derive. Pure: the settings sheet and the store do the reading and writing.
 import { CURRENCIES, type Amount, type Currency } from './money.ts'
-import { localDateOf, parseLocalDate, type DayOfMonth, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
+import { addDays, localDateOf, parseLocalDate, type DayOfMonth, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
 import { deriveBudget, type Snapshot } from './derive.ts'
 import { SCHEMA_VERSION } from './db.ts'
 import {
@@ -138,7 +138,9 @@ function readFile(json: Fields, today: LocalDate): BackupFile {
   const settings = readSettings(json.settings)
   const envelopes = readRows(json.envelopes, 'envelopes', readEnvelope)
   const byId = new Map(envelopes.map((e) => [e.id, e]))
-  const movements = readRows(json.movements, 'entries', (row, n) => readMovement(row, n, byId, today))
+  // A phone further east can already be a day ahead, so what was made there today is dated tomorrow here.
+  const latest = addDays(today, 1)
+  const movements = readRows(json.movements, 'entries', (row, n) => readMovement(row, n, byId, latest))
   const reminders = schema === 2 && json.reminders === undefined ? undefined : readRows(json.reminders, 'reminders', (row, n) => readReminder(row, n, byId))
   // Read as this schema: a schema 2 backup is one with no reminders.
   const backup: Backup = { format: 'stash-backup', schema: SCHEMA_VERSION, exportedAt: exportedAt as Timestamp, settings, envelopes, movements, reminders: reminders ?? [] }

@@ -132,7 +132,7 @@ describe('every row passes what the store asks of a write', () => {
     ['a negative recordedAt', paycheck, { recordedAt: -1 }],
     ['an envelope that is not in the file', stuffing, { to: 'nowhere' }],
     ['no envelope at all', stuffing, { to: undefined }],
-    ['a stuffing dated after today', stuffing, { date: '2026-12-21' }],
+    ['a stuffing dated two days ahead', stuffing, { date: '2026-12-22' }],
     ['the id of the entry before it', paycheck + 1, { id: id('paycheck') }],
   ])('entry with %s', (_, n, patch) => {
     expect(problem(withRow('movements', n, patch))).toEqual({ reason: 'damaged', part: 'entries', row: n })
@@ -170,6 +170,12 @@ describe('every row passes what the store asks of a write', () => {
 })
 
 describe('schemas', () => {
+  it('a stuffing made just after midnight restores in a time zone where it is still the day before', () => {
+    const stuffed = (date: string) => ({ ...json(), movements: [...(json().movements as object[]), { kind: 'stuff', id: 'late', to: id('groceries'), amount: 100, date, note: '', recordedAt: 99 }] })
+    expect(problem(stuffed('2026-12-21'))).toBeNull()
+    expect(problem(stuffed('2026-12-22'))).toMatchObject({ reason: 'damaged', part: 'entries' })
+  })
+
   it('restores schema 3 with its reminders, and needs them', () => {
     const reading = read(json())
     expect(reading.ok && reading.file.reminders).toHaveLength(3)
