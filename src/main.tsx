@@ -9,10 +9,12 @@ import './index.css'
 import App from './App.tsx'
 import { startUpdates } from './pwa/register.ts'
 import { startAppearance } from './theme/live.ts'
+import { startTextSize } from './theme/textSizeLive.ts'
 
 if (import.meta.env.DEV) await import('./budget/dev.ts').then((dev) => dev.applyDevUrl())
 
 startAppearance()
+startTextSize()
 if (import.meta.env.PROD) startUpdates()
 
 createRoot(document.getElementById('root')!).render(

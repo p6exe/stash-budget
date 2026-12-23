@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 import { APPLE_TOUCH_ICON, MANIFEST_ICONS, SCREENS, splashFile, splashMedia, type SplashScheme } from './src/pwa/assets.ts'
 import { BOOT_SCRIPT, DEFAULT_APPEARANCE, themeFor } from './src/theme/appearance.ts'
+import { TEXT_BOOT_SCRIPT } from './src/theme/textSize.ts'
 
 const { css, colors } = themeFor(DEFAULT_APPEARANCE)
 
@@ -27,6 +28,7 @@ function theme(): Plugin {
       { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: colors[0] }, injectTo: 'head' },
       { tag: 'meta', attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: colors[1] }, injectTo: 'head' },
       { tag: 'script', children: BOOT_SCRIPT, injectTo: 'head' },
+      { tag: 'script', children: TEXT_BOOT_SCRIPT, injectTo: 'head' },
     ],
   }
 }
