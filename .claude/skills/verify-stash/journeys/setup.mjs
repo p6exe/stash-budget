@@ -16,7 +16,7 @@ function stubShare() {
 
 export default async function ({ page, browser, context, url, shot, aria, check, until }) {
   const app = driveApp({ page, until }, '2026-12-11T12:00:00')
-  const { button, top, tile, stuffSheet } = app
+  const { button, top, stuffSheet } = app
   const offer = button('set up my budget')
   const money = top.getByLabel('how much money do you have to budget right now?')
   const starter = (name) => top.getByRole('checkbox', { name, exact: true })

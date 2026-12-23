@@ -131,7 +131,9 @@ A budget app for iPhone (and any phone) that uses the envelope method. It instal
   - **Fixed and fully funded:** a small ✓ next to the due date. **Paid** this month and **overdue** show in words too.
   - **Savings** show their pace on a line of their own: "$833.34 to go", "✓ on track", "✓ reached" or "date passed". The VoiceOver name and the sheet say it in full: "needs $833.34 this month", "on track, $833.34 in this month", "goal reached", "$1,200.00 short of the goal, which was due nov 30". Once the date has passed a goal asks for nothing a month, and its sheet leads with **set a new date**. The sheet's settings show goal, by and pace ("$833.34 a month"), with no pace once the goal is reached or its date has passed.
   - **A goal reached** by a save made in this tab (a stuffing, a move in, an edited or deleted entry) gets a short confetti burst and "emergency fund reached its $5,000.00 goal 🎉", read politely by VoiceOver. Several at once are named together. Never on load, reload, midnight, another tab's save, an undo or a lowered goal, and nothing is stored. With reduced motion there are only the words. Going back under and reaching it again celebrates again.
+  - **A fully stuffed month** (Phase 12) is celebrated by the same rules: "every envelope is stuffed for december 🎉" when a save leaves no active envelope needing anything this month, and at least one had a target, a bill or a goal's share. Envelopes with no target don't count against it. Spending and paying a bill can't trigger it. A save that also reaches a goal says both in one line: "emergency fund reached its $1,200.00 goal, and every envelope is stuffed for december 🎉".
   - Every status is in words on the tile and in its VoiceOver name ("rent, $701.42, funded, due dec 31"), never color alone.
+- **First-time setup** (Phase 12): while the budget is completely empty (no envelopes, archived ones included, no entries and no reminders), the "no envelopes yet" card has **set up my budget**, the one accent button on the screen. The starter tiles and + income stay, it never opens by itself, and nothing is stored about it. It is one sheet in three steps: *your money* (the currency, from the phone's region while the setting is still US dollars; how much there is to budget, which may be left empty; a link to restore a backup instead), *your envelopes* (the six starters as rows to tick, with their own fields) and *ready* (what will be made). **start budgeting** saves the currency, one income and the envelopes in one transaction, refused in words if another tab made a budget first. Then the stuff sheet opens over home, or just home when there is no money or no envelope.
 - **Group headers** show each group's total (collapsing them is a later nicety).
 
 ### 2b. Stuff sheet (allocate money)
@@ -248,7 +250,7 @@ Settings opens as a sheet with these sections, top to bottom:
 - **Envelopes:** "arrange envelopes", the same sheet as on the home screen: reorder and archived envelopes. The groups are the three envelope kinds, so there is nothing to manage.
 - **Reminders** (Phase 10): "alert time for bills" and "alert for bills" (on the day, 1, 3 or 7 days before), which decide when bills come onto the card and the time and alarm in a bill's calendar file; the **app icon count** switch, which asks for notification permission from the tap and says in words when it is denied or not available; and **all reminders**, the sheet with bills, your reminders and done ones, and **+ new reminder**.
 - **Data** (Phase 11): **back up now**, which gives `stash-backup-YYYY-MM-DD.json` to the share sheet ("save to files or icloud drive") or downloads it, with one line under it: "never backed up", "last backup dec 20, 2026" or "changed since your last backup". **restore from a backup** opens the file picker; a file it can restore opens a sheet that says what is in it ("backup from dec 20, 2026 at 9:14 pm: 6 envelopes, 142 entries, 3 reminders. it replaces everything on this phone.") with **replace with backup** and **cancel**; one it can't says why (not a .json it can read, not a stash backup, from a newer stash, or damaged in which part and row) and changes nothing. A line says whether the phone has promised to keep the data. **delete everything** asks first, offers **back up first**, and leaves a first launch: no envelopes, the default look, no snoozes. It has no undo.
-- **About** (Phase 11): "your data stays on this phone. there is no server and no account.", the version (the short commit), the install steps again, and a link to the source on GitHub.
+- **About** (Phase 11): "your data stays on this phone. there is no server and no account.", the version (the short commit), the install steps again, **share stash** (the share sheet with the app's address and title and nothing else, or "link copied" where there is none), and a link to the source on GitHub.
 
 **How the palette system works:**
 
@@ -262,6 +264,7 @@ palette = {
 - **Presets:** "rose" (pink/cream), "grape" (purple/dark), "mint", "ocean", "sunset" and "mono". Each is a full hand-made light and dark pair in `src/theme/palette.ts`.
 - **Custom:** the user picks the accent color for a side, and the rest is **made from it**: the neutrals are the default side's (rose's cream in light, the near-black rose and grape share in dark), accentSoft is the accent laid over the surface at 18% (less, down to 6%, when that is what keeps the rule), and onAccent is white or ink, whichever contrasts more. If the accent misses the rule, its lightness alone moves, half a percent at a time and no further than needed, darker on light and lighter on dark. Black on light and white on dark always pass, so it always ends. A palette that fails is never stored or shown.
 - **The contrast rule** (`CONTRAST_RULE`), for every preset and every custom side: text and muted 4.5:1 on bg and surface, and text on accentSoft; accent 3:1 on bg, surface and accentSoft; onAccent 3:1 on accent (it is only used for large text and glyphs); warn and danger 4.5:1 on bg, surface and accentSoft and 3:1 on line; muted 3:1 on line. Unit tests check every preset and a sweep of custom accents: every 15° of hue at six lightnesses and two saturations, plus black, white, #ffff00 and #0000ff, on both sides.
+- **Text size** isn't a setting: it follows the phone's own. An iPhone web app's rem ignores Settings → Text Size, so on iOS the app measures the system body font (`font: -apple-system-body`, 17px by default), clamps the ratio to 85% to 200% and scales the root font size by it, at start and each time it comes back to the front. The last scale is kept in `localStorage` under its own key, `stash.text-scale`, and applied by a second tiny inline script before the first paint. At the default nothing is set or stored. Accent words never go under 19px, since that size is what lets the accent be 3:1.
 - Every color is a CSS variable, so changing the palette updates the whole app instantly. What differs by scheme beyond the palette (a light tile with money in it is tinted, a dark one is not) is a variable too, so a forced mode wins everywhere.
 - **Where the choice is stored:** appearance (mode, and a palette and a custom color for each side) lives in `localStorage` under one versioned key, `stash.appearance`, owned by the theme module, never in the Dexie `settings` row. It must be known synchronously before the first paint, which an IndexedDB read can't do. Beside the choice the app stores the theme it makes: the stylesheet and the two theme-color values. The build bakes the default theme into `index.html`, and a tiny inline script in `<head>`, with no palette logic, copies the stored theme in before the app's script runs, so there is no flash. On start the app recomputes the theme from the stored choice and rewrites it, so an update that changes a preset still lands; anything unreadable or of another version is the default. Another open tab follows through the storage event. Backup and restore (Phase 11) include it explicitly.
 
@@ -270,16 +273,16 @@ palette = {
 ## 3. Feature list
 
 ### Must-have (from your list)
-- [ ] Add income → Ready to Stuff
-- [ ] Variable, fixed (due date) and savings (goal + date) envelopes
-- [ ] Budget card with a stuff button that splits money across envelopes
-- [ ] Tap an envelope to stuff it, add an expense or move money
-- [ ] + sheet with expense, move and income
-- [ ] Month overview with calendar, spend-free days, upcoming transactions and money in/out
-- [ ] Settings behind (⋯)
-- [ ] Customizable palette for light and dark mode
-- [ ] Reminders with notifications (see section 5)
-- [ ] Everything stored on the device, with no server
+- [x] Add income → Ready to Stuff
+- [x] Variable, fixed (due date) and savings (goal + date) envelopes
+- [x] Budget card with a stuff button that splits money across envelopes
+- [x] Tap an envelope to stuff it, add an expense or move money
+- [x] + sheet with expense, move and income
+- [x] Month overview with calendar, spend-free days, upcoming transactions and money in/out
+- [x] Settings behind (⋯)
+- [x] Customizable palette for light and dark mode
+- [x] Reminders with notifications, which the phone's own Calendar sends (see section 5)
+- [x] Everything stored on the device, with no server
 
 ### Recommended extras
 | Feature | Why it helps |
@@ -293,9 +296,9 @@ palette = {
 | **Undo toast** | "Expense deleted · undo" instead of confirmation pop-ups |
 | **Backup & restore (JSON)** | The only safety net when there's no server (essential) |
 | **Search transactions** | "How much did I spend at Target?" |
-| **Onboarding** | Currency → first income → pick starter envelopes |
+| **Onboarding** (in, Phase 12) | Currency and money → pick starter envelopes → one save, then stuffing |
 | **Starter envelope templates** | groceries, eating out, fun money, rent, phone, emergency fund |
-| **Celebrations** | Confetti when a fully stuffed month is reached (a savings goal reached came with Phase 8) |
+| **Celebrations** (in, Phases 8 and 12) | Confetti when a savings goal is reached and when every envelope has what it needs this month |
 
 ### Later / maybe
 - Split one transaction across envelopes
@@ -495,10 +498,12 @@ Each phase ends with something that runs on a phone. Phase 5 was built before Ph
 - ✅ **Done when:** it works in airplane mode and a backup restores perfectly. Proven in code by unit tests of the backup file and every reason a file is refused (row checks, schemas 2 and 3, a round trip through the store), the backup status and nudge days, install detection from user agents, and the update moments; and by verify-stash journeys in WebKit, light and dark: `backup` (a file through a stubbed share sheet, restore through the real file input, undo, four refused files, the nudge on day 14 and later, delete everything, 320px), `install` (the card in a Safari tab, not now for 14 days, none when installed, the install prompt elsewhere, about, and every icon and splash screen at its size), `update` (a second build deployed under the preview waits through an open sheet, then takes over), and `pwa-offline` (from a cold start offline: income, stuffing, an expense, a backup file, a reload). Adding to the Home Screen, the splash at launch, saving to and restoring from Files, and whether iOS grants persistence need a real iPhone.
 
 ### Phase 12: Polish & sharing
-- Onboarding, sheet and tab animations, confetti, undo toasts.
-- Accessibility: large text, VoiceOver labels, 44px tap targets, never color alone.
-- Real iPhone test pass; send your friend the link and install steps.
-- ✅ **Done when:** your friend installs it and sets up a budget without help.
+- Polish only: no money rule and no stored shape changed (schema 3).
+- First-time setup and the fully stuffed month (section 2a), share stash and the phone's text size (section 2e).
+- Motion: a sheet rises from the page and slides away, a tab fades in, a new tile settles. Transform and opacity only, 250ms at most, nothing waits for it, and reduced motion turns it all off. A closing sheet is gone at once; what is seen leaving is an inert copy. The undo line and the tiles' press already felt right and stayed.
+- Accessibility: every control named in words (emoji choices included), 44px targets, headings in order, focus into a sheet and back, Escape, and no status by color alone (a ring on what is picked, a diamond for an overdue day). At 200% text on a 390px and a 320px screen nothing is cut off, overlaps or scrolls sideways. Exceptions: the calendar's days are 37px wide on a 320px screen, and its numbers, the tab bar's words, the add sheet's switch, sheet titles and big amounts stop growing at what fits.
+- Install: "on newer iphones it's behind ⋯" and "scroll down" in the steps, "install it" at the top of the README, and [docs/IPHONE-CHECKLIST.md](IPHONE-CHECKLIST.md), ten minutes for someone who isn't a developer.
+- ✅ **Done when:** your friend installs it and sets up a budget without help. Proven in code by unit tests of the setup form, the region's currency, the one-transaction save (twice, not empty, a bad row), the full month (every save that does and doesn't reach it), the text scale and its boot script, and the shared address; and by verify-stash journeys in WebKit, light and dark: `setup` (every main button double tapped, back, leaving halfway, no money, a backup instead, another tab first, 320px, and on to a fully stuffed month with and without motion) and `a11y` (both tabs, every sheet and view, at the default size and at 200% on 390px and 320px). The rest needs a real iPhone: the checklist, and the friend.
 
 ---
 
