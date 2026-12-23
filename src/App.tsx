@@ -65,6 +65,9 @@ function Shell() {
   // Here because it is also the day + starts on.
   const [day, setDay] = useState<LocalDate | null>(null)
   const Screen = SCREENS[tab]
+  // The first screen of a launch is just there. After that, changing tab fades the next one in.
+  const [first, setFirst] = useState<Tab | null>(tab)
+  if (first !== null && tab !== first) setFirst(null)
   return (
     <>
       <header className={styles.header}>
@@ -74,7 +77,9 @@ function Shell() {
         </button>
       </header>
       <main className={styles.main} aria-label={tab}>
-        <Screen day={day} onDay={setDay} />
+        <div key={tab} className={first === null ? styles.fade : undefined}>
+          <Screen day={day} onDay={setDay} />
+        </div>
       </main>
       <TabBar active={tab} onAdd={() => (day ? open({ kind: 'entry', start: { mode: 'new', date: day } }, 'day') : open({ kind: 'entry', start: { mode: 'new' } }))} />
     </>

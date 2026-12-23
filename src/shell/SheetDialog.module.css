@@ -15,9 +15,40 @@
   overflow: hidden;
 }
 
-.sheet[open] {
+.sheet:is([open], .leaving) {
   display: flex;
   flex-direction: column;
+}
+
+/* Opened from the page it rises, and closed to the page it leaves. A sheet over a sheet only brings
+   its body in, since what it replaces is gone at once and home would show through. Going back shows
+   the sheet as it was. */
+.sheet[data-enter='rise'] {
+  animation: rise 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.sheet[data-enter='forward'] > .body {
+  animation: rise 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.leaving {
+  z-index: 20; /* over the tab bar, where the dialog was */
+  pointer-events: none;
+  animation: leave 180ms ease-in forwards;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(36px);
+  }
 }
 
 .sheet:focus {

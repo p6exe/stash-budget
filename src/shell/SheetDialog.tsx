@@ -3,9 +3,10 @@
 //
 // ✕ is always out of every sheet. The arrow goes back: to the sheet underneath, or out of a view
 // inside this one. Escape does what the arrow does, or closes where there is none.
-import { use, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { use, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import controls from './controls.module.css'
 import { BackIcon, CloseIcon } from './icons.tsx'
+import { slideAway } from './leave.ts'
 import { FrameContext, useSheets } from './sheets.ts'
 import styles from './SheetDialog.module.css'
 
@@ -30,8 +31,9 @@ export function SheetDialog({ title, switcher, onBack, view, children, lead, doc
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  const { back, close } = useSheets()
+  const { back, close, isOpen } = useSheets()
   const frame = use(FrameContext)
+  const [enter] = useState(() => (frame?.seen ? undefined : frame?.nested ? 'forward' : 'rise'))
   const goBack = onBack ?? (frame?.nested ? () => back() : null)
 
   useLayoutEffect(() => {
@@ -51,10 +53,11 @@ export function SheetDialog({ title, switcher, onBack, view, children, lead, doc
       ;(initialFocus?.current ?? dialog).focus()
     }
     return () => {
+      if (!isOpen()) slideAway(dialog)
       frame?.remember({ scroll: Math.max(...scrollers.map((el) => el.scrollTop)), focusId: document.activeElement?.id || undefined })
       dialog.close()
     }
-  }, [initialFocus, frame])
+  }, [initialFocus, frame, isOpen])
 
   const shown = useRef(view)
   useLayoutEffect(() => {
@@ -68,6 +71,7 @@ export function SheetDialog({ title, switcher, onBack, view, children, lead, doc
     <dialog
       ref={ref}
       className={styles.sheet}
+      data-enter={enter}
       aria-labelledby={titleId}
       tabIndex={-1}
       onCancel={(e) => {

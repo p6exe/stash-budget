@@ -55,6 +55,8 @@ export type SheetRegistry = { readonly [K in SheetKind]: ComponentType<SheetProp
 export type Sheets = Pick<SheetProps<SheetKind>, 'back' | 'close'> & {
   /** `from` is the part of the page it is opened from, when that is where it should come back to. */
   readonly open: (sheet: Sheet, from?: ListPlace) => void
+  /** False from the moment the last sheet is told to go. */
+  readonly isOpen: () => boolean
 }
 
 export const SheetContext = createContext<Sheets | null>(null)
@@ -78,6 +80,8 @@ export type Frame = {
   /** What it needs to look as it did once the sheet over it goes away. Read when a sheet opens, never to render from. */
   readonly recall: () => Memory
   readonly remember: (what: Memory) => void
+  /** Shown before, and back again now that the sheet over it is gone. */
+  readonly seen?: boolean
   /** Named by the sheet that went back here. Comes before what had focus. */
   readonly focusId?: string
 }

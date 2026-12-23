@@ -28,6 +28,17 @@
   box-shadow: 0 2px 8px var(--shadow);
 }
 
+/* Opacity only: a transform would move what is fixed over the tab bar. */
+.fade {
+  animation: fade 160ms ease-out;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 .main {
   padding: 4px calc(var(--safe-right) + var(--page-pad)) var(--content-bottom) calc(var(--safe-left) + var(--page-pad));
 }

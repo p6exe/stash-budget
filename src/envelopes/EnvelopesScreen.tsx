@@ -1,5 +1,6 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { hasData, type EnvelopeGroup } from '../budget/derive.ts'
+import type { EnvelopeId } from '../budget/model.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { AddTile, EnvelopeTile, GhostTile } from './EnvelopeTile.tsx'
 import controls from '../shell/controls.module.css'
@@ -15,6 +16,8 @@ import styles from './Envelopes.module.css'
 export function EnvelopesScreen() {
   const budget = useBudget()
   const { open } = useSheets()
+  // What was there when the screen came up is just there. A tile that comes later settles in.
+  const [known] = useState(() => new Set(budget.groups.flatMap((g) => g.envelopes.map((v) => v.envelope.id))))
   const started = budget.groups.some((g) => g.envelopes.length > 0) || budget.archived.length > 0
   return (
     <div className={styles.screen}>
@@ -34,7 +37,7 @@ export function EnvelopesScreen() {
         </div>
       )}
       {budget.groups.map((group) => (
-        <Group key={group.kind} group={group} />
+        <Group key={group.kind} group={group} known={known} />
       ))}
       {started && (
         <button type="button" id={ARRANGE_ID} className={styles.arrange} aria-haspopup="dialog" onClick={() => open({ kind: 'arrange' })}>
@@ -46,7 +49,7 @@ export function EnvelopesScreen() {
   )
 }
 
-function Group({ group }: { group: EnvelopeGroup }) {
+function Group({ group, known }: { group: EnvelopeGroup; known: ReadonlySet<EnvelopeId> }) {
   const budget = useBudget()
   const headingId = useId()
   const empty = group.envelopes.length === 0
@@ -60,7 +63,7 @@ function Group({ group }: { group: EnvelopeGroup }) {
       {/* role="list" because WebKit drops list semantics from a list with list-style: none. */}
       <ul role="list" className={styles.list} data-kind={group.kind}>
         {group.envelopes.map((view) => (
-          <li key={view.envelope.id} className={styles.cell}>
+          <li key={view.envelope.id} className={styles.cell} data-new={!known.has(view.envelope.id)}>
             <EnvelopeTile view={view} />
           </li>
         ))}

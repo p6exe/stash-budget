@@ -46,7 +46,7 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
         focusAfterClose.current = focusId ?? null
         setStack((current) => {
           const under = current.at(-2)
-          return under ? [...current.slice(0, -2), { ...under, frame: { ...under.frame, focusId } }] : []
+          return under ? [...current.slice(0, -2), { ...under, frame: { ...under.frame, focusId, seen: true } }] : []
         })
       },
       close: (focusId) => {
@@ -54,6 +54,7 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
         focusAfterClose.current = focusId ?? null
         setStack([])
       },
+      isOpen: () => depth.current > 0,
     }),
     [],
   )
@@ -111,7 +112,7 @@ export function SheetProvider({ registry, children }: { registry: SheetRegistry;
       {children}
       {top && (
         <FrameContext key={top.n} value={top.frame}>
-          <TopSheet registry={registry} sheet={top.sheet} {...sheets} />
+          <TopSheet registry={registry} sheet={top.sheet} back={sheets.back} close={sheets.close} />
         </FrameContext>
       )}
     </SheetContext>
