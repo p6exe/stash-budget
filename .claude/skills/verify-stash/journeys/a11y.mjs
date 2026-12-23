@@ -8,6 +8,14 @@ import { measureSurface, reachEverything } from '../scripts/audit.mjs'
 
 export const meta = { mode: 'preview' }
 
+/** Every surface is measured on these too, at the default size: the smallest iPhone, a mini, the largest, and an iPad. */
+const OTHER_SCREENS = [
+  { width: 320, height: 568 },
+  { width: 375, height: 667 },
+  { width: 440, height: 780 },
+  { width: 820, height: 1000 },
+]
+
 const LONG = 'presents for the neighbourhood'
 
 /** Smaller than 44px on purpose. Each is at least the size named here. */
@@ -62,6 +70,15 @@ export default async function ({ page, url, shot, check, until, log }) {
     const covered = await p.evaluate(reachEverything)
     measured += controls
     found.push(...problems.map((p) => `${name}: ${p}`), ...covered.map((c) => `${name}: can't be reached: "${c}"`))
+    if (!isLarge && p === page) {
+      const was = page.viewportSize()
+      for (const size of OTHER_SCREENS) {
+        await page.setViewportSize(size)
+        const { problems } = await page.evaluate(measureSurface, { exceptions: EXCEPTIONS, ellipsis: true })
+        found.push(...problems.map((problem) => `${name} on ${size.width}px: ${problem}`))
+      }
+      await page.setViewportSize(was)
+    }
     if (shots) await shot(`${shots}-${name.replaceAll(' ', '-')}`)
   }
 
@@ -216,6 +233,10 @@ export default async function ({ page, url, shot, check, until, log }) {
         await sheet('new reminder', button('+ new reminder', top))
         await sheet('edit reminder', top.getByRole('button', { name: /renew the passports/ }))
       })
+      const palette = (words) => top.getByRole('radiogroup', { name: 'light palette' }).getByRole('radio', { name: words })
+      await palette('custom').check({ force: true })
+      await measure('settings with a custom color')
+      await palette('rose').check({ force: true })
       await sheet('arrange from settings', button('arrange envelopes', top))
       await sheet('delete everything', button('delete everything', top))
       await button('back up now', top).click()

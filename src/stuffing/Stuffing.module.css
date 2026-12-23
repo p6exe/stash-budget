@@ -89,7 +89,7 @@ button.readyAmount:active {
 }
 
 .buttons > * {
-  flex: 1 1 6.5rem;
+  flex: 1 1 min-content;
   min-block-size: 50px;
   padding-inline: 10px;
 }
@@ -333,8 +333,8 @@ button.readyAmount:active {
 
 .row {
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-block-size: 60px;
@@ -352,9 +352,17 @@ button.readyAmount:active {
   line-height: 1;
 }
 
+.row > :nth-child(3) {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* As wide as its longest amount at least. With less room than that, the field goes under it. */
 .who {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 min-content;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
   gap: 1px;
 }
 
@@ -423,12 +431,14 @@ button.readyAmount:active {
   }
 
   .row {
-    grid-template-columns: auto minmax(0, 1fr);
     padding: 12px 14px;
   }
 
+  .who {
+    flex-basis: 0;
+  }
+
   .row > :nth-child(3) {
-    grid-column: 1 / -1;
     inline-size: 100%;
   }
 

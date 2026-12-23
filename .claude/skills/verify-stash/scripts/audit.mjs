@@ -106,6 +106,32 @@ export function measureSurface({ exceptions, ellipsis }) {
   // This WebKit draws dates and times as plain fields. An iPhone's own style for them ignores the width
   // they are given, and only shows on a real one, so ask for the style and not the size.
   for (const field of root.querySelectorAll('input[type="date"], input[type="time"]')) if (styleOf(field).appearance !== 'none' && styleOf(field).opacity !== '0') problems.push(`drawn in the iPhone's own style: ${called(field)}`)
+  // ---- boxes stay in what holds them ---------------------------------------------------------
+  // A real iPhone adds padding and border to a date or time in its own style. Do the same here.
+  const swollen = [...root.querySelectorAll('input[type="date"], input[type="time"]')].filter((el) => styleOf(el).appearance !== 'none')
+  for (const el of swollen) el.style.boxSizing = 'content-box'
+  const isDrawn = (style) => parseFloat(style.borderInlineStartWidth) + parseFloat(style.borderBlockStartWidth) > 0 || !/^(transparent|rgba\(.*, 0\))$/.test(style.backgroundColor)
+  for (const el of root.querySelectorAll('*')) {
+    const style = styleOf(el)
+    const isField = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)
+    if (style.opacity === '0' || !isShown(el) || el.closest('svg svg, [popover]') || isHidden(el) || !(isField || el.tagName === 'BUTTON' || isDrawn(style))) continue
+    const box = el.getBoundingClientRect()
+    const name = `${called(el)} ${Math.round(box.left)}..${Math.round(box.right)}`
+    if (box.left < -0.5 || box.right > wide + 0.5) problems.push(`box off the side: ${name} of ${wide}`)
+    if (/absolute|fixed/.test(style.position)) continue
+    for (let up = el.parentElement; up && up !== root; up = up.parentElement) {
+      const held = styleOf(up)
+      const isCard = isDrawn(held)
+      if (!isCard && !(isField && up === el.parentElement)) continue
+      const outer = up.getBoundingClientRect()
+      // A field keeps inside the padding too, so its edge lines up with everything else in the card.
+      const [start, end] = isField ? [parseFloat(held.paddingLeft), parseFloat(held.paddingRight)] : [0, 0]
+      if (box.left < outer.left + start - 1 || box.right > outer.right - end + 1) problems.push(`sticks out sideways: ${name} in ${Math.round(outer.left + start)}..${Math.round(outer.right - end)}`)
+      if (!/auto|scroll/.test(held.overflowY) && (box.top < outer.top - 1 || box.bottom > outer.bottom + 1)) problems.push(`sticks out up or down: ${name}`)
+      if (isCard) break
+    }
+  }
+  for (const el of swollen) el.style.boxSizing = ''
   // Only things that scroll together can be compared.
   const scrollerOf = (el) => {
     for (let up = el; up; up = up.parentElement) if (up === dialog || /auto|scroll/.test(styleOf(up).overflowY) || styleOf(up).position === 'fixed') return up
