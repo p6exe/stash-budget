@@ -51,8 +51,35 @@ export default async function ({ page, url, shot, aria, check, until, log }) {
   log(`close button with simulated insets: ${JSON.stringify(closeBox)}`)
   check(closeBox.y >= 59 && closeBox.width >= 44 && closeBox.height >= 44, 'close button is a 44px target below the top inset')
   await shot('settings-simulated-insets')
-  await close.click()
-  await settingsSheet.waitFor({ state: 'detached' })
+
+  // ---- motion: it slides away after it is already gone, and nothing waits for it ----
+  /** Presses close in the page and looks at once, with a frame of leaving still ahead. */
+  const leaving = () =>
+    page.evaluate(async () => {
+      document.querySelector('dialog[open] button[aria-label="close"]').click()
+      await new Promise((r) => setTimeout(r, 0))
+      const copy = document.querySelector('body > [aria-hidden="true"][inert]')
+      const under = document.elementFromPoint(innerWidth / 2, 200)
+      return {
+        open: document.querySelectorAll('dialog[open]').length,
+        copy: Boolean(copy),
+        ids: copy?.querySelectorAll('[id], [name]').length ?? 0,
+        taps: Boolean(under && !copy?.contains(under) && under !== copy),
+        ms: copy ? Math.max(...copy.getAnimations().map((a) => a.effect.getTiming().duration)) : 0,
+      }
+    })
+  const moved = await leaving()
+  log(`leaving: ${JSON.stringify(moved)}`)
+  check(moved.open === 0 && moved.copy && moved.ms > 0 && moved.ms <= 250, 'the sheet is closed at once, and what is seen leaving is a copy, for 250ms at most')
+  check(moved.ids === 0 && moved.taps, 'the copy has no ids or names, is hidden from VoiceOver, and lets every tap through')
+  await settings.click({ timeout: 1000 })
+  await settingsSheet.waitFor()
+  check(true, 'the page answers a tap while it leaves')
+  await until(async () => (await page.locator('body > [aria-hidden="true"][inert]').count()) === 0, 'then the copy is gone')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const still = await leaving()
+  check(still.open === 0 && !still.copy, 'with reduced motion nothing slides')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
 
   // A sheet opened from a sheet: the arrow and Escape go back to it, ✕ goes out of both.
   await page.setViewportSize({ width: viewport.width, height: 560 })
@@ -60,6 +87,7 @@ export default async function ({ page, url, shot, aria, check, until, log }) {
   await page.getByRole('dialog').getByRole('button', { name: 'save' }).click()
   const tile = page.getByRole('button', { name: /^groceries,/ })
   await tile.waitFor()
+  check((await page.locator('li[data-new="true"]').count()) === 1, 'the new tile settles in, and only that one')
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   await tile.focus()
   await page.keyboard.press('Enter')

@@ -1,6 +1,6 @@
 # Sheets
 
-The + button opens the add sheet (see [Income](./income.md) and [Spending](./spending.md)) and the ⋯ settings button opens the settings sheet. Each is a full-screen sheet with a lowercase title and a close button. Settings is a friendly placeholder saying what comes later (Phase 9). The page behind an open sheet cannot be used, so only one sheet is ever open. A sheet opened from a sheet takes its place and gets a back arrow: the arrow and Escape return to the one underneath, as it was, and ✕ closes both. Sheets never change the address or the history.
+The + button opens the add sheet (see [Income](./income.md) and [Spending](./spending.md)) and the ⋯ settings button opens the settings sheet. Each is a full-screen sheet with a lowercase title and a close button. The page behind an open sheet cannot be used, so only one sheet is ever open. A sheet opened from a sheet takes its place and gets a back arrow: the arrow and Escape return to the one underneath, as it was, and ✕ closes both. Sheets never change the address or the history.
 
 ## Sub-features
 
@@ -9,6 +9,7 @@ The + button opens the add sheet (see [Income](./income.md) and [Spending](./spe
 - `sheet-dismiss` the close button and Escape close the sheet; a keyboard user's focus returns to the button that opened it.
 - `sheet-single` while a sheet is open the page behind it does not respond, so a second sheet cannot open.
 - `sheet-nested` edit on an envelope's sheet opens with a back arrow; the arrow and Escape come back to the same scroll position and focus; ✕ leaves both.
+- `sheet-motion` a sheet rises from the page and slides away when it closes, a tab fades in and a new tile settles, each in 250ms or less. Nothing waits for any of it, and reduced motion turns it all off.
 - `sheet-safe-area` the close button is a 44px target below the top inset.
 
 ## How to get to it (user POV)
@@ -26,6 +27,7 @@ Preconditions:
 - **Single sheet.** With the add sheet open the journey tries to click button `settings` for one second; the click must fail and exactly one `dialog[open]` must exist.
 - **Close.** The journey clicks the sheet's button `close` and checks no dialog is open and focus is back on `add`.
 - **Settings and Escape.** The journey opens button `settings` from the keyboard, checks dialog `settings` and its appearance heading, presses Escape, and checks it closed with focus back on `settings`. It then taps `settings` again to prove it reopens.
+- **Motion.** The journey presses the sheet's close and looks at once: no dialog is open, and a copy of the sheet that is inert, hidden from VoiceOver and without ids slides away for 250ms at most while taps reach the page. Button `settings` opens again while it leaves. With reduced motion there is no copy.
 - **A sheet from a sheet.** With an envelope made, the journey opens its sheet and presses `edit`: one `dialog[open]`, with buttons `back` and `close`. `back` and Escape each return to the envelope's sheet with focus on `edit` and the same scroll position; `close` leaves no dialog and focus on the tile.
 - **Safe area.** With `--safe-top: 59px` simulated, the journey checks the close button starts below 59px and is at least 44×44.
 - **URL and history.** At the end the hash is empty and `history.length` is unchanged.

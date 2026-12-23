@@ -32,7 +32,7 @@ function stubTextSize() {
   window.getComputedStyle = (el, ...rest) => (el.dataset?.textProbe === undefined ? computed(el, ...rest) : { fontSize: `${sessionStorage.getItem('journey.body-px') ?? 17}px` })
 }
 
-export default async function ({ page, url, shot, aria, check, until, log }) {
+export default async function ({ page, url, shot, check, until, log }) {
   const app = driveApp({ page, until }, '2026-12-22T12:00:00')
   const { button, top, tile } = app
   const root = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))

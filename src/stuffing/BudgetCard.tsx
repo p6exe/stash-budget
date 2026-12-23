@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { hasData } from '../budget/derive.ts'
 import { READY } from '../budget/model.ts'
 import { coverStart } from '../entry/form.ts'
 import { UndoLine } from '../history/UndoLine.tsx'
@@ -13,7 +14,8 @@ export function BudgetCard() {
   const { open } = useSheets()
   const undo = useUndo({ fallback: BUDGET_CARD_ID })
   const card = presentCard(undo.budget)
-  const urgent = card.tone === 'start' || card.tone === 'over'
+  // On an empty budget "set up my budget" is the one loud button.
+  const urgent = card.tone === 'over' || (card.tone === 'start' && hasData(undo.budget.snapshot))
   const chars = { '--chars': card.amount.length } as CSSProperties
   return (
     <section className={styles.card} data-tone={card.tone} aria-labelledby={BUDGET_CARD_ID}>

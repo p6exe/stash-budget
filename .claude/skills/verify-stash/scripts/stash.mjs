@@ -229,14 +229,16 @@ async function run(args) {
   })
 
   let shotN = 0
-  const shot = async (label) => {
+  /** `p` is another page than the journey's own. */
+  const shot = async (label, p = page) => {
     const file = path.join(dir, `${String(++shotN).padStart(2, '0')}-${label}.png`)
+    // Capture where a sheet, a tab or a tile ends up, not a frame of it on its way.
+    const moving = ['rise', 'leave', 'fade', 'settle']
+    await p.evaluate((names) => Promise.allSettled(document.getAnimations().filter((a) => names.some((name) => a.animationName?.includes(name))).map((a) => a.finished)), moving).catch(() => undefined)
     // A sheet is a fixed full-screen dialog that scrolls by itself: a full-page capture would
     // stitch the page behind it under the sheet, so capture what the phone shows instead.
-    // Capture where a sheet, a tab or a tile ends up, not a frame of it on its way.
-    await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => ['rise', 'leave', 'fade', 'settle'].some((name) => a.animationName?.includes(name))).map((a) => a.finished))).catch(() => undefined)
-    const sheetOpen = await page.evaluate(() => !!document.querySelector('dialog[open]')).catch(() => false)
-    await page.screenshot({ path: file, fullPage: !sheetOpen })
+    const sheetOpen = await p.evaluate(() => !!document.querySelector('dialog[open]')).catch(() => false)
+    await p.screenshot({ path: file, fullPage: !sheetOpen })
     log(`screenshot ${path.basename(file)}`)
   }
   const aria = async (label) => {

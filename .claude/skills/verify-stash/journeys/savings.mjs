@@ -39,7 +39,7 @@ export default async function ({ page, context, url, shot, aria, check, until })
   }
 
   // The celebration: words in a polite live region, and a burst that never takes a tap.
-  const celebration = (p = page) => p.getByRole('status').filter({ hasText: /reached (its|their)/ })
+  const celebration = (p = page) => p.getByRole('status').filter({ hasText: '🎉' })
   const confetti = (p = page) => p.locator('[popover] [aria-hidden="true"] > span')
   const celebrated = async (words) => {
     await until(async () => (await celebration().innerText()) === words, `it says "${words}"`)
@@ -88,6 +88,8 @@ export default async function ({ page, context, url, shot, aria, check, until })
   await rowSays(FUND, 'covered')
   await shot('fill-to-targets')
   await main().click()
+  await celebrated('every envelope is stuffed for december 🎉')
+  await shot('full-month')
   await app.closed()
   await app.tileIs(FUND, `${FUND}, $300.00 ${OF}, on track, $300.00 in this month`)
   await tileSays('on track')
@@ -99,7 +101,8 @@ export default async function ({ page, context, url, shot, aria, check, until })
   await shot('on-track')
   await app.readyIs('$1,400.00')
 
-  // ---- crossing the goal by a stuffing ----
+  // ---- crossing the goal by a stuffing, in a month already fully stuffed ----
+  await quiet('reaching the goal')
   const reachedIt = `${FUND} reached its $1,200.00 goal 🎉`
   await app.tick()
   await button('stuff', card).click()
