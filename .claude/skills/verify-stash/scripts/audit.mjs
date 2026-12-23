@@ -103,6 +103,9 @@ export function measureSurface({ exceptions, ellipsis }) {
   for (const field of root.querySelectorAll('input[inputmode]')) {
     if (isShown(field) && field.value && field.scrollWidth > field.clientWidth + 1) problems.push(`cut off in its field: "${field.value}"`)
   }
+  // This WebKit draws dates and times as plain fields. An iPhone's own style for them ignores the width
+  // they are given, and only shows on a real one, so ask for the style and not the size.
+  for (const field of root.querySelectorAll('input[type="date"], input[type="time"]')) if (styleOf(field).appearance !== 'none' && styleOf(field).opacity !== '0') problems.push(`drawn in the iPhone's own style: ${called(field)}`)
   // Only things that scroll together can be compared.
   const scrollerOf = (el) => {
     for (let up = el; up; up = up.parentElement) if (up === dialog || /auto|scroll/.test(styleOf(up).overflowY) || styleOf(up).position === 'fixed') return up

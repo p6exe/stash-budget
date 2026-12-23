@@ -96,6 +96,20 @@ select.input {
   appearance: none;
 }
 
+/* In its own style, an iPhone sizes a date or time without its padding and border, so it runs off
+   the card, and it ignores the height too. */
+.input:is([type='date'], [type='time']) {
+  appearance: none;
+  align-items: center;
+  min-inline-size: 0;
+  text-align: start;
+}
+
+.input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: start;
+}
+
 .hint {
   margin: 0;
   color: var(--muted);
