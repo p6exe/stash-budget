@@ -32,15 +32,15 @@ describe('stylesheets', () => {
   })
 
   // Presets only promise onAccent 3:1 against accent, which is enough for large text and icons.
-  it('put text on accent only at 19px and 900, which counts as large text', () => {
+  it('put text on accent only at 19px or more and 900, which counts as large text, whatever the text size', () => {
     const iconOnly = ['TabBar.module.css .add']
     const onAccent = stylesheets.flatMap(({ file, css }) =>
       [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
         .filter(([, , body]) => body.includes('var(--on-accent)'))
-        .map(([, selector, body]) => ({ rule: `${basename(file)} ${selector.trim()}`, size: Number(body.match(/font-size:\s*([\d.]+)rem/)?.[1] ?? 0), weight: body.match(/font-weight:\s*(\d+)/)?.[1] })),
+        .map(([, selector, body]) => ({ rule: `${basename(file)} ${selector.trim()}`, size: body.match(/font-size:\s*([^;]+);/)?.[1] ?? '', weight: body.match(/font-weight:\s*(\d+)/)?.[1] })),
     )
     expect(onAccent.length).toBeGreaterThan(0)
-    expect(onAccent.filter(({ rule, size, weight }) => !iconOnly.includes(rule) && !(size >= 1.1875 && weight === '900'))).toEqual([])
+    expect(onAccent.filter(({ rule, size, weight }) => !iconOnly.includes(rule) && !((size === 'var(--large)' || size.startsWith('clamp(19px, ')) && weight === '900'))).toEqual([])
   })
 
   it('contain no raw color values', () => {

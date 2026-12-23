@@ -1,5 +1,6 @@
 .bar {
   position: fixed;
+  container-type: inline-size;
   z-index: 10;
   left: 50%;
   translate: -50% 0;
@@ -26,7 +27,8 @@
   gap: 6px;
   border-radius: var(--radius-pill);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: min(0.875rem, 5.4vi);
+  line-height: 1.2;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 160ms ease, color 160ms ease;
@@ -35,6 +37,8 @@
 /* A soft pill keeps the + the one loud element on screen. */
 .tab[aria-current='page'] {
   background: var(--accent-soft);
+  /* The ring says which tab this is. The tint alone would leave it to color. */
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   color: var(--text);
 }
 
@@ -53,4 +57,13 @@
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: 0 6px 16px var(--shadow);
+}
+
+/* ---- large text ------------------------------------------------------------------------ */
+
+@container (width < 16rem) {
+  .tab {
+    flex-direction: column;
+    gap: 0;
+  }
 }

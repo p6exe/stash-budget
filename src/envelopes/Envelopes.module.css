@@ -12,6 +12,10 @@
   box-shadow: 0 2px 10px var(--shadow);
 }
 
+.intro :is(h2, p) {
+  overflow-wrap: anywhere;
+}
+
 .introTitle {
   margin: 0 0 6px;
   font-family: var(--font-display);
@@ -38,14 +42,15 @@
 
 .heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0 12px;
   margin: 0 0 12px;
   padding-inline: 4px;
   font-family: var(--font-display);
   /* 19px at 900 counts as large text, where the accent only has to reach 3:1. */
-  font-size: 1.1875rem;
+  font-size: var(--large);
   font-weight: 900;
   letter-spacing: -0.01em;
 }
@@ -69,13 +74,6 @@
 
 .list[data-kind='savings'] {
   grid-template-columns: minmax(0, 1fr);
-}
-
-/* Larger text makes 19rem wider than the screen: tiles drop to one column on their own. */
-@container (width < 19rem) {
-  .list {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .cell {
@@ -134,10 +132,6 @@
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 
 .foot {
@@ -322,7 +316,7 @@
 .arrange {
   justify-self: center;
   min-block-size: 44px;
-  padding: 0 20px;
+  padding: 4px 20px;
   border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
   background: transparent;
@@ -332,4 +326,39 @@
 .arrangeCount {
   color: var(--muted);
   font-weight: 400;
+}
+
+/* ---- large text ------------------------------------------------------------------------ */
+
+/* Larger text makes 19rem wider than the screen: one tile to a line. */
+@container (width < 19rem) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .corner,
+  .phrase {
+    white-space: normal;
+  }
+}
+
+@container (width < 16rem) {
+  .amount {
+    font-size: min(1.1875rem, 9.5cqi);
+    white-space: normal;
+  }
+
+  .tile[data-kind='savings'] {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'emoji name'
+      'amount amount'
+      'detail detail'
+      'corner corner'
+      'bar bar';
+  }
+
+  .tile[data-kind='savings'] .amount {
+    margin-inline-start: 0;
+  }
 }

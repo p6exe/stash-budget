@@ -24,7 +24,7 @@
 /* A fixed height, so the line under it stays put when a long amount shrinks. */
 .amount[data-size='hero'] {
   inline-size: 100%;
-  block-size: 5rem;
+  block-size: min(5rem, 104px);
   padding: 8px 0 10px;
   border: 0;
   border-block-end: 3px solid var(--line);
@@ -32,7 +32,7 @@
   background: transparent;
   font-family: var(--font-display);
   /* As big as fits: ten keypad digits make "$99,999,999.99". */
-  font-size: min(3.25rem, calc(155cqi / var(--chars)));
+  font-size: min(3.25rem, 72px, calc(155cqi / var(--chars)));
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -42,12 +42,12 @@
 /* 16px text: iOS zooms the page into any smaller field. Long amounts widen the box instead. */
 .amount[data-size='row'] {
   inline-size: max(6.75rem, calc(var(--chars) * 0.65rem + 1.5rem));
-  block-size: 46px;
+  min-block-size: 46px;
   padding: 0 11px;
   border: 1.5px solid var(--line);
   border-radius: 12px;
   background: var(--bg);
-  font-size: 1rem;
+  font-size: max(16px, min(1rem, 9.5cqi));
   font-weight: 600;
   text-align: end;
 }
@@ -103,7 +103,7 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  max-inline-size: 280px;
+  max-inline-size: 17.5rem;
   padding: 4px;
   border-radius: var(--radius-pill);
   background: var(--surface);
@@ -117,13 +117,15 @@
   min-block-size: 44px;
   border-radius: var(--radius-pill);
   color: var(--muted);
-  font-size: 0.9375rem;
+  font-size: min(0.9375rem, 5.4vi);
   font-weight: 600;
   cursor: pointer;
 }
 
 .option:has(input:checked) {
   background: var(--accent-soft);
+  /* The ring says which one is picked. The tint alone would leave it to color. */
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   color: var(--text);
 }
 
@@ -146,6 +148,7 @@
   position: relative;
   min-block-size: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(auto, 1fr);
   align-content: end;
   gap: 8px;
@@ -233,6 +236,7 @@
 /* As tall as two lines and a chip, so nothing above moves when it has something to say. */
 .lineRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -241,6 +245,7 @@
 }
 
 .line {
+  flex: 1 1 7rem;
   margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
@@ -261,7 +266,7 @@
 .lockedAmount {
   margin: 24px 0;
   font-family: var(--font-display);
-  font-size: 2.5rem;
+  font-size: min(2.5rem, 11cqi);
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: -0.02em;
@@ -403,6 +408,12 @@
   border-radius: 18px;
 }
 
+.choice[aria-current='true'] {
+  border-radius: 18px;
+  /* The ring says which one is picked. The tint alone would leave it to color. */
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
 .choice:active:not([aria-disabled='true']),
 .choice[aria-current='true'] {
   background: var(--accent-soft);
@@ -414,10 +425,9 @@
 }
 
 .choiceName {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .choiceWords {
@@ -432,7 +442,41 @@
 /* A short phone, or Safari with its bars: give the fields the room. */
 @media (max-height: 620px) {
   .amount[data-size='hero'] {
-    block-size: 4rem;
-    font-size: min(2.75rem, calc(155cqi / var(--chars)));
+    block-size: min(4rem, 88px);
+    font-size: min(2.75rem, 60px, calc(155cqi / var(--chars)));
+  }
+}
+
+/* ---- large text ------------------------------------------------------------------------ */
+
+@container (width < 16rem) {
+  .pots {
+    grid-auto-flow: row;
+  }
+
+  .pot,
+  .details,
+  .editing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .potName,
+  .potWords {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .facts > div {
+    flex-wrap: wrap;
+    gap: 2px 16px;
+  }
+
+  .choice {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 12px;
+  }
+
+  .choiceWords {
+    grid-column: 2;
   }
 }

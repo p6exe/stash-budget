@@ -33,13 +33,15 @@ export function MonthFigures({ view }: { view: MonthView }) {
       )}
       {goals.length > 0 && (
         <Part title="savings goals">
-          <ul role="list" className={envelopes.list} data-kind="savings">
-            {goals.map((goal) => (
-              <li key={goal.envelope.id} className={envelopes.cell}>
-                <EnvelopeTile view={goal} />
-              </li>
-            ))}
-          </ul>
+          <div className={envelopes.group}>
+            <ul role="list" className={envelopes.list} data-kind="savings">
+              {goals.map((goal) => (
+                <li key={goal.envelope.id} className={envelopes.cell}>
+                  <EnvelopeTile view={goal} />
+                </li>
+              ))}
+            </ul>
+          </div>
         </Part>
       )}
       {versus && (

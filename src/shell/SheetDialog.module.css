@@ -12,7 +12,8 @@
   border: 0;
   background: var(--bg);
   color: var(--text);
-  overflow: hidden;
+  /* Only once large text leaves the body less than its least height. */
+  overflow: hidden auto;
 }
 
 .sheet:is([open], .leaving) {
@@ -69,7 +70,7 @@
   min-inline-size: 0;
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 9.6vi);
   font-weight: 900;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -89,6 +90,7 @@
 }
 
 .lead {
+  container-type: inline-size;
   flex: none;
   padding: 0 var(--page-pad) 8px;
   border-block-end: 1px solid var(--line);
@@ -96,11 +98,11 @@
 
 .body {
   position: relative; /* keeps visually hidden text inside the part that scrolls */
+  container-type: inline-size;
   flex: 1;
-  min-block-size: 0;
+  min-block-size: 7rem;
   padding: 4px var(--page-pad) var(--page-pad);
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .lead + .body {
@@ -109,6 +111,7 @@
 
 .dock {
   position: relative;
+  container-type: inline-size;
   flex: none;
   display: grid;
   gap: 8px;
@@ -118,11 +121,6 @@
 
 /* A phone on its side has no room to pin anything: the whole sheet scrolls instead. */
 @media (max-height: 480px) {
-  .sheet {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
   .body {
     flex: none;
     overflow: visible;

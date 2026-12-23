@@ -1,6 +1,6 @@
 # Stash verification map
 
-This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 11 of docs/PLAN.md are in. Add a feature file and a journey as each phase lands.
+This directory is the maintained source for verifying what a Stash user can see and do. Read this index before driving the app, then use the matching feature file as the recipe. Phases 1 to 12 of docs/PLAN.md are in. Add a feature file and a journey as each phase lands.
 
 ## Baseline preconditions
 
@@ -41,6 +41,7 @@ Keep implementation details out. Name only user paths, stable handles, required 
 ## Features
 
 - [App shell](./shell.md) covers opening the app: header, floating tab bar, empty state, targets, safe areas and focus.
+- [First-time setup](./setup.md) covers "set up my budget" on an empty home: three steps, one save, leaving halfway, restoring instead, and another tab getting there first.
 - [Envelopes](./envelopes.md) covers the home screen's groups and tiles, making and editing envelopes, arranging, archiving and bringing back, and bills turning overdue.
 - [Income](./income.md) covers adding income today, in the past or scheduled, the keypad, what the budget card says, and undo.
 - [Stuffing](./stuffing.md) covers the stuff sheet: typing amounts, quick fills, running short or over, stuffing from an envelope, undo and two tabs at once.
@@ -60,3 +61,4 @@ Keep implementation details out. Name only user paths, stable handles, required 
 - [Backup & restore](./backup.md) covers settings → data: back up to a file, restore one with undo, the files it refuses, the needs-you nudge, and delete everything.
 - [Updates](./update.md) covers a new version waiting for a safe moment: never under an open sheet, and taking over when the app next comes to the front.
 - [On-device storage](./storage.md) covers the IndexedDB database (schema 3) opening online and offline, and the dev seed staying out of production.
+- [Accessibility & text size](./a11y.md) covers every screen and sheet: names, targets, labels, headings, focus, and the phone's text size up to 200% on 390px and 320px.

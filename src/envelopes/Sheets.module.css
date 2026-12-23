@@ -19,7 +19,8 @@
 .balance {
   margin: 4px 0 0;
   font-family: var(--font-display);
-  font-size: 2.5rem;
+  --chars: 9; /* set inline: how long the amount is */
+  font-size: min(2.5rem, calc(140cqi / var(--chars)));
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -170,6 +171,7 @@
 
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
@@ -189,8 +191,8 @@
 .emojiButton {
   /* The name field's label sits above its input: line the button up with the input. */
   margin-block-start: calc(0.875rem * 1.3 + 6px);
-  inline-size: 50px;
-  block-size: 50px;
+  inline-size: max(50px, 2.75rem);
+  block-size: max(50px, 2.75rem);
   display: grid;
   place-items: center;
   padding: 0;
@@ -211,6 +213,7 @@
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -234,7 +237,7 @@
 .moneyInput {
   flex: 1;
   min-inline-size: 0;
-  block-size: 46px;
+  min-block-size: 46px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -263,13 +266,13 @@
 
 .emojiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(44px, 2rem), 1fr));
   gap: 4px;
 }
 
 .emojiChoice {
   position: relative;
-  block-size: 44px;
+  block-size: max(44px, 2rem);
   display: grid;
   place-items: center;
   border-radius: 12px;
@@ -330,10 +333,9 @@
 
 .arrangeName {
   display: grid;
-  overflow: hidden;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .arrangeKind {
@@ -364,9 +366,44 @@
 .bringBack {
   grid-column: span 2;
   min-block-size: 44px;
-  padding: 0 16px;
+  padding: 4px 16px;
   border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
   background: transparent;
   font-weight: 600;
+}
+
+/* ---- large text ------------------------------------------------------------------------ */
+
+@container (width < 16rem) {
+  .trio {
+    grid-auto-flow: row;
+  }
+
+  .row,
+  .skipped {
+    flex-wrap: wrap;
+    gap: 2px 16px;
+  }
+
+  .row dt {
+    flex: 0 1 auto;
+  }
+
+  /* The buttons go under the name, which keeps the whole line. */
+  .arrangeRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .arrangeName {
+    grid-column: 2 / -1;
+  }
+
+  .arrangeRow > button {
+    justify-self: end;
+  }
+
+  .arrangeRow > button:nth-of-type(1) {
+    grid-column: 2;
+  }
 }

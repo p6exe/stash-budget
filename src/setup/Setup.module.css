@@ -1,5 +1,7 @@
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 20px;
 }
 
@@ -41,7 +43,7 @@
   color: var(--accent);
   font-family: var(--font-display);
   /* 19px at 900 counts as large text, where the accent only has to reach 3:1. */
-  font-size: 1.1875rem;
+  font-size: var(--large);
   font-weight: 900;
 }
 
@@ -90,6 +92,7 @@
 
 .fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: 4px 16px 18px;
 }
@@ -104,7 +107,7 @@
 .summary {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 11cqi);
   font-weight: 900;
   line-height: 1.15;
   letter-spacing: -0.01em;

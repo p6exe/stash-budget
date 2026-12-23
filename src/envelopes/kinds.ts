@@ -51,4 +51,29 @@ export function unusedTemplates(groups: readonly EnvelopeGroup[], kind: Envelope
 }
 
 /** The emoji picker's choices; "other" takes any single emoji. */
-export const EMOJI_CHOICES = ['🛒', '🍽️', '🎉', '☕', '⛽', '🚗', '🏠', '📱', '💡', '🎓', '💳', '🏥', '🐶', '🎁', '✈️', '🚨', '🐷', '🧾', '✉️', '💰', '👕'] as const
+export const EMOJI_CHOICES = [
+  ['🛒', 'shopping cart'],
+  ['🍽️', 'plate'],
+  ['🎉', 'party'],
+  ['☕', 'coffee'],
+  ['⛽', 'gas pump'],
+  ['🚗', 'car'],
+  ['🏠', 'house'],
+  ['📱', 'phone'],
+  ['💡', 'light bulb'],
+  ['🎓', 'graduation cap'],
+  ['💳', 'card'],
+  ['🏥', 'hospital'],
+  ['🐶', 'dog'],
+  ['🎁', 'present'],
+  ['✈️', 'plane'],
+  ['🚨', 'siren'],
+  ['🐷', 'piggy bank'],
+  ['🧾', 'receipt'],
+  ['✉️', 'envelope'],
+  ['💰', 'money bag'],
+  ['👕', 'shirt'],
+] as const
+
+/** What to call an emoji out loud. One typed by hand is left to the phone to name. */
+export const emojiName = (emoji: string): string => EMOJI_CHOICES.find(([listed]) => listed === emoji)?.[1] ?? emoji

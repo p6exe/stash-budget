@@ -35,6 +35,7 @@
 
 .chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -43,7 +44,7 @@
   container-type: inline-size;
 }
 
-@container (max-width: 300px) {
+@container (max-width: 300px) or (width < 16rem) {
   .alert {
     grid-template-columns: minmax(0, 1fr);
     padding-inline-end: 0;
@@ -85,7 +86,7 @@
   color: var(--accent);
   font-family: var(--font-display);
   /* 19px at 900 counts as large text, where the accent only has to reach 3:1. */
-  font-size: 1.1875rem;
+  font-size: var(--large);
   font-weight: 900;
   line-height: 1.2;
 }
@@ -96,6 +97,7 @@
 }
 
 .list {
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -111,7 +113,7 @@
 .all {
   justify-self: center;
   min-block-size: 44px;
-  padding: 0 20px;
+  padding: 4px 20px;
   border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
   background: transparent;
@@ -122,6 +124,7 @@
 
 .sheet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
 }
 
@@ -159,10 +162,6 @@
 
 /* ---- the form ------------------------------------------------------------------------ */
 
-
-
-
-
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -190,8 +189,9 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
-  padding: 0 14px;
+  box-sizing: border-box;
+  min-block-size: 47px;
+  padding: 4px 14px;
   border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--surface);
@@ -224,7 +224,6 @@
   outline-offset: 2px;
 }
 
-
 .actions {
   display: grid;
   gap: 10px;
@@ -254,4 +253,12 @@
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
+}
+
+/* ---- large text ------------------------------------------------------------------------ */
+
+@container (width < 16rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

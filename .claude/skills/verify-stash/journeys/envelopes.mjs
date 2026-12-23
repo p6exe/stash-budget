@@ -42,7 +42,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   }
   const pickEmoji = async (dialog, emoji) => {
     await dialog.getByRole('button', { name: /^choose emoji/ }).click()
-    await dialog.getByRole('radio', { name: emoji, exact: true }).check()
+    await dialog.getByRole('radiogroup', { name: 'emoji' }).locator(`input[value="${emoji}"]`).check()
   }
 
   // A starter opens the form filled in; saving puts focus on the new tile.

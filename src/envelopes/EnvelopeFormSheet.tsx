@@ -15,7 +15,7 @@ import { SheetDialog } from '../shell/SheetDialog.tsx'
 import type { SheetProps } from '../shell/sheets.ts'
 import { Field, KindFields } from './Fields.tsx'
 import { NAME_MAX, readForm, valuesOf, type FieldErrors, type FieldName, type FormValues } from './form.ts'
-import { EMOJI_CHOICES, KIND_COPY, tileId, type EnvelopeSeed } from './kinds.ts'
+import { EMOJI_CHOICES, emojiName, KIND_COPY, tileId, type EnvelopeSeed } from './kinds.ts'
 import styles from './Sheets.module.css'
 
 export function EnvelopeFormSheet({ sheet, back, close }: SheetProps<'envelope-form'>) {
@@ -93,7 +93,7 @@ function EnvelopeForm({ kind, from, leave }: { kind: EnvelopeKind; from: Envelop
             type="button"
             id={fieldId('emoji')}
             className={styles.emojiButton}
-            aria-label={`choose emoji, now ${values.emoji || 'none'}`}
+            aria-label={`choose emoji, now ${emojiName(values.emoji) || 'none'}`}
             aria-expanded={picking}
             aria-controls={`${formId}-emoji-picker`}
             aria-invalid={errors.emoji ? true : undefined}
@@ -118,14 +118,14 @@ function EnvelopeForm({ kind, from, leave }: { kind: EnvelopeKind; from: Envelop
 
 function EmojiPicker({ id, otherId, value, error, onChange }: { id: string; otherId: string; value: string; error?: string; onChange: (v: string) => void }) {
   const name = useId()
-  const listed = (EMOJI_CHOICES as readonly string[]).includes(value)
+  const listed = EMOJI_CHOICES.some(([emoji]) => emoji === value)
   return (
     <div id={id} className={styles.picker}>
       <div role="radiogroup" aria-label="emoji" className={styles.emojiGrid}>
-        {EMOJI_CHOICES.map((emoji) => (
+        {EMOJI_CHOICES.map(([emoji, words]) => (
           <label key={emoji} className={styles.emojiChoice}>
-            <input type="radio" name={name} value={emoji} checked={value === emoji} onChange={() => onChange(emoji)} />
-            <span>{emoji}</span>
+            <input type="radio" name={name} value={emoji} aria-label={words} checked={value === emoji} onChange={() => onChange(emoji)} />
+            <span aria-hidden="true">{emoji}</span>
           </label>
         ))}
       </div>

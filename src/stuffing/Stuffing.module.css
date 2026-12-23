@@ -83,12 +83,13 @@ button.readyAmount:active {
 
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-block-start: 16px;
 }
 
 .buttons > * {
-  flex: 1;
+  flex: 1 1 6.5rem;
   min-block-size: 50px;
   padding-inline: 10px;
 }
@@ -115,7 +116,7 @@ button.readyAmount:active {
 }
 
 .card[data-tone='done'] .readyAmount {
-  font-size: 1.625rem;
+  font-size: min(1.625rem, calc(160cqi / var(--chars)));
 }
 
 .since,
@@ -169,10 +170,6 @@ button.readyAmount:active {
   list-style: none;
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
-}
-
-.legend li {
-  white-space: nowrap;
 }
 
 .legend li::before {
@@ -251,7 +248,8 @@ button.readyAmount:active {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
   min-block-size: 44px;
 }
 
@@ -263,7 +261,7 @@ button.readyAmount:active {
 .leftWords strong {
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 1.625rem;
+  font-size: min(1.625rem, 11cqi);
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -276,7 +274,7 @@ button.readyAmount:active {
 
 .clear {
   min-block-size: 44px;
-  margin-inline-end: -10px;
+  margin-inline: auto -10px;
   padding: 0 10px;
   border: 0;
   background: transparent;
@@ -295,7 +293,7 @@ button.readyAmount:active {
 
 .fills > * {
   flex: 1 1 auto;
-  padding: 0 6px;
+  padding-inline: 6px;
 }
 
 .said {
@@ -315,6 +313,7 @@ button.readyAmount:active {
 
 .groupTitle {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   margin: 0 0 8px;
   padding-inline: 4px;
@@ -355,20 +354,19 @@ button.readyAmount:active {
 
 .who {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
 }
 
 .name {
-  overflow: hidden;
   font-weight: 600;
   line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .words {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: min(0.8125rem, 7.5cqi);
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
   text-wrap: balance;
@@ -382,6 +380,7 @@ button.readyAmount:active {
 
 .stale {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -395,13 +394,45 @@ button.readyAmount:active {
 
 /* Tight enough for "needs $701.42", "the rest, $2,000.00" and "done" on one line. */
 .shortcuts > * {
-  padding: 0 10px;
+  padding-inline: 10px;
   font-size: 0.8125rem;
 }
 
 .shortcuts > .done {
   margin-inline-start: auto;
-  padding: 0 16px;
+  padding-inline: 16px;
   border-color: transparent;
   background: var(--accent-soft);
+}
+
+/* ---- large text ------------------------------------------------------------------------ */
+
+@container (width < 16rem) {
+  .card[data-tone='done'] .top > * {
+    grid-column: 1 / -1;
+  }
+
+  .card[data-tone='done'] .buttons {
+    grid-area: auto / 1 / auto / -1;
+    margin-block-start: 12px;
+  }
+
+  .steps > div {
+    flex-wrap: wrap;
+    gap: 2px 16px;
+  }
+
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 12px 14px;
+  }
+
+  .row > :nth-child(3) {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+  }
+
+  .editing {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

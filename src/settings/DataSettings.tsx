@@ -12,6 +12,7 @@ import { useSheets } from '../shell/sheets.ts'
 import styles from './Settings.module.css'
 
 export const BACKUP_NOW_ID = 'settings-backup'
+const DELETE_FROM_SETTINGS_ID = 'settings-delete'
 
 export function DataSettings() {
   const budget = useBudget()
@@ -59,7 +60,7 @@ export function DataSettings() {
           </div>
         )}
       </div>
-      <button type="button" className={`${styles.row} ${styles.danger}`} aria-haspopup="dialog" onClick={() => open({ kind: 'delete-everything' })}>
+      <button type="button" id={DELETE_FROM_SETTINGS_ID} className={`${styles.row} ${styles.danger}`} aria-haspopup="dialog" onClick={() => open({ kind: 'delete-everything' })}>
         delete everything
       </button>
     </>

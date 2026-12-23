@@ -12,6 +12,7 @@
 
 .card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: 0 16px;
   border-radius: 18px;
   background: var(--surface);
@@ -20,6 +21,7 @@
 /* One setting: a label, its control, and the words under it. */
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding-block: 14px;
 }
@@ -41,6 +43,7 @@
 /* The whole row is the target. */
 .setting {
   display: flex;
+  overflow-wrap: anywhere;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -85,7 +88,7 @@
 .row {
   inline-size: 100%;
   min-block-size: 52px;
-  padding: 0 16px;
+  padding: 6px 16px;
   border: 0;
   border-radius: 18px;
   background: var(--surface);
@@ -121,6 +124,8 @@
 
 .segment:has(input:checked) {
   background: var(--accent-soft);
+  /* The ring says which one is picked. The tint alone would leave it to color. */
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   color: var(--text);
 }
 
@@ -143,7 +148,7 @@
 
 .swatches {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
   gap: 4px;
 }
 
@@ -246,9 +251,7 @@
 
 .previewName {
   font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .previewLeft {
@@ -279,7 +282,7 @@
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--font-display);
-  font-size: 1.1875rem;
+  font-size: var(--large);
   font-weight: 900;
 }
 
@@ -289,8 +292,9 @@
 .file {
   display: grid;
   place-items: center;
-  min-block-size: 50px;
-  padding: 0 18px;
+  box-sizing: border-box;
+  min-block-size: 53px;
+  padding: 6px 18px;
   border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--surface);
@@ -314,7 +318,21 @@
   line-height: 1.45;
 }
 
+/* Underlined, in the text's color: accent this small is too faint to read on some palettes. */
 .link {
-  color: var(--accent);
   font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+/* ---- large text ------------------------------------------------------------------------ */
+
+@container (width < 16rem) {
+  .segments,
+  .previews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .segments {
+    border-radius: 26px;
+  }
 }

@@ -3,15 +3,16 @@
 .primary {
   inline-size: 100%;
   min-block-size: 54px;
-  padding: 0 18px;
+  padding: 6px 18px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--font-display);
   /* 19px at 900 is large text, where onAccent only has to reach 3:1. Smaller text never goes on accent. */
-  font-size: 1.1875rem;
+  font-size: clamp(19px, 1.1875rem, 9.5cqi);
   font-weight: 900;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
   transition: scale 120ms ease;
 }
@@ -29,7 +30,7 @@
 
 .secondary {
   min-block-size: 50px;
-  padding: 0 18px;
+  padding: 6px 18px;
   border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--surface);
@@ -43,15 +44,16 @@
 /* A small choice beside something else. */
 .chip {
   flex: none;
+  max-inline-size: 100%;
+  box-sizing: border-box;
   min-block-size: 44px;
-  padding: 0 14px;
+  padding: 4px 14px;
   border: 1.5px solid var(--line);
-  border-radius: var(--radius-pill);
+  border-radius: 22px;
   background: var(--surface);
   font-size: 0.875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .chip:active {
@@ -70,10 +72,11 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 1rem;
+  font-size: max(16px, 1rem);
 }
 
 .input::placeholder {
+  font-size: min(1em, 6.6cqi);
   color: var(--muted);
   opacity: 1;
 }
@@ -121,7 +124,7 @@ select.input {
 /* Can't be undone: the words say so, and the color repeats it. */
 .danger {
   min-block-size: 50px;
-  padding: 0 18px;
+  padding: 6px 18px;
   border: 1.5px solid var(--danger);
   border-radius: var(--radius-pill);
   background: var(--surface);

@@ -1,6 +1,6 @@
 // Tapping a tile opens this: the envelope's balance and status, what can be done with its money,
 // this month, its transactions, its settings, edit and archive.
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { addMonths } from '../budget/dates.ts'
 import type { Budget, EnvelopeView } from '../budget/derive.ts'
 import { newMovementId } from '../budget/model.ts'
@@ -52,7 +52,7 @@ export function EnvelopeSheet({ sheet, close }: SheetProps<'envelope'>) {
         <span className={styles.heroEmoji} aria-hidden="true">
           {envelope.emoji}
         </span>
-        <p className={styles.balance}>
+        <p className={styles.balance} style={{ '--chars': p.amount.length } as CSSProperties}>
           {p.amount}
           {p.amountNote && <span className={styles.balanceNote}> {p.amountNote}</span>}
         </p>
