@@ -66,7 +66,7 @@ export default async function ({ page, browser, url, shot, aria, check, log, unt
   await home()
   await card.waitFor()
   const steps = await card.getByRole('listitem').allInnerTexts()
-  check(JSON.stringify(steps.map((s) => s.trim())) === JSON.stringify(['tap share', 'tap add to home screen', 'open stash from the new icon']), `three steps: ${steps.join(' / ')}`)
+  check(JSON.stringify(steps.map((s) => s.trim().replace(/\s+/g, ' '))) === JSON.stringify(["tap share on newer iphones it's behind ⋯", 'scroll down to add to home screen and tap it', 'open stash from the new icon']), `three steps: ${steps.join(' / ')}`)
   check(await card.getByText('the home screen app keeps its own data, separate from this safari tab.', { exact: true }).isVisible(), 'one honest line about the data')
   check((await card.getByText('back up here first, then restore in the app.').count()) === 0, 'with nothing in this tab, no backup is offered')
   await aria('card-empty')
@@ -110,6 +110,31 @@ export default async function ({ page, browser, url, shot, aria, check, log, unt
   check(JSON.stringify(sections) === JSON.stringify(['appearance', 'budget', 'reminders', 'envelopes', 'data', 'about']), `settings has ${sections.join(', ')}`)
   await aria('about')
   await shot('about')
+
+  // ---- share stash ------------------------------------------------------------------------
+  const share = about.getByRole('button', { name: 'share stash', exact: true })
+  const says = () => about.getByRole('status').innerText()
+  await page.evaluate(() => {
+    history.replaceState(null, '', '?from=somewhere#overview')
+    window.__shared = []
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (data) => void window.__shared.push(data) })
+  })
+  await share.click()
+  await until(async () => JSON.stringify(await page.evaluate(() => window.__shared)) === JSON.stringify([{ title: 'Stash', url }]), 'share stash hands over the title and the address, with no query, hash or anything else')
+  check((await says()) === '', 'and says nothing, since the share sheet did')
+  await page.evaluate(() => {
+    window.__copied = []
+    Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(new DOMException('', 'AbortError')) })
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void window.__copied.push(text) } })
+  })
+  await share.click()
+  await page.waitForTimeout(300)
+  check((await says()) === '' && (await about.getByRole('alert').count()) === 0 && (await page.evaluate(() => window.__copied.length)) === 0, 'a cancelled share is not an error, and copies nothing')
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }))
+  await share.click()
+  await until(async () => (await says()) === 'link copied', 'without a share sheet it says "link copied"')
+  check((await page.evaluate(() => window.__copied.join())) === url, 'and the link is the same address')
+  await shot('share-copied')
 
   // ---- installed ---------------------------------------------------------------------------
   const installed = await page.context().newPage()

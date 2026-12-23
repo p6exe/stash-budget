@@ -17,9 +17,9 @@ export default async function ({ page, url, shot, aria, check, until, log }) {
   const addSheet = page.getByRole('dialog', { name: 'add income' })
   await addSheet.waitFor()
   check(await addSheet.getByLabel('amount', { exact: true }).evaluate((el) => el === document.activeElement), 'focus moved to the amount')
-  const box = await addSheet.boundingBox()
   const viewport = page.viewportSize()
-  check(box.x === 0 && box.y === 0 && box.width === viewport.width && box.height === viewport.height, 'add sheet covers the whole screen')
+  const covers = (box) => box.x === 0 && box.y === 0 && box.width === viewport.width && box.height === viewport.height
+  await until(async () => covers(await addSheet.boundingBox()), 'the add sheet rises to cover the whole screen', 1000)
   await aria('add-sheet')
   await shot('add-sheet')
 
