@@ -4,7 +4,7 @@
 // caller (or are deterministic), so running any write twice leaves the same state.
 import { liveQuery } from 'dexie'
 import { db, type SettingsRow, type StashDb } from './db.ts'
-import { deriveBudget, type Snapshot } from './derive.ts'
+import { deriveBudget, hasData, type Snapshot } from './derive.ts'
 import { monthOf, type LocalDate, type MonthKey, type Weekday } from './dates.ts'
 import { tryChange } from './change.ts'
 import { toAmount, type Currency } from './money.ts'
@@ -33,6 +33,7 @@ import {
   type MovementId,
   type Receipt,
   type Rejection,
+  type SetUp,
   type Settings,
   type Timestamp,
 } from './model.ts'
@@ -107,6 +108,22 @@ export function createStore(stash: StashDb) {
     return { was: change.was, now: rows, held }
   }
 
+  /** Inside a write transaction. */
+  const putEnvelope = async (draft: EnvelopeDraft, today: LocalDate): Promise<void> => {
+    const snapshot = await read()
+    const existing = snapshot.envelopes.find((e) => e.id === draft.id)
+    const rejection = checkEnvelope(draft, existing)
+    if (rejection) throw new RecordError(rejection)
+    const name = draft.name.trim()
+    if (!existing) {
+      const order = Math.max(-1, ...snapshot.envelopes.filter((e) => e.kind === draft.kind).map((e) => e.order)) + 1
+      await stash.envelopes.put({ ...draft, name, order, archived: false, createdOn: today })
+      return
+    }
+    const edited = { ...existing, ...draft, name } as Envelope
+    await stash.envelopes.put(keepingLastBillSettled(snapshot, edited, today))
+  }
+
   return {
     /** One consistent snapshot of every table. */
     load: () => stash.transaction('r', tables, read),
@@ -131,20 +148,24 @@ export function createStore(stash: StashDb) {
      * Create or edit an envelope. A new one goes last in its kind and is made `today`; an edit
      * keeps its place, archived state, creation day and skipped bills. The kind never changes.
      */
-    saveEnvelope: (draft: EnvelopeDraft, today: LocalDate) =>
+    saveEnvelope: (draft: EnvelopeDraft, today: LocalDate) => write(() => putEnvelope(draft, today)),
+
+    /**
+     * First-time setup: the currency, one income dated `today` and the envelopes in their order, all
+     * or nothing. Refused once anything is in the budget, unless that is this same setup, saved already.
+     */
+    setUp: ({ currency, income, envelopes }: SetUp, today: LocalDate) =>
       write(async () => {
-        const snapshot = await read()
-        const existing = snapshot.envelopes.find((e) => e.id === draft.id)
-        const rejection = checkEnvelope(draft, existing)
-        if (rejection) throw new RecordError(rejection)
-        const name = draft.name.trim()
-        if (!existing) {
-          const order = Math.max(-1, ...snapshot.envelopes.filter((e) => e.kind === draft.kind).map((e) => e.order)) + 1
-          await stash.envelopes.put({ ...draft, name, order, archived: false, createdOn: today })
-          return
+        const stored = await read()
+        if (hasData(stored)) {
+          const ids = new Set<string>([...stored.envelopes, ...stored.movements].map((row) => row.id))
+          const mine = [...envelopes, ...(income ? [income] : [])]
+          if (mine.length > 0 && mine.every(({ id }) => ids.has(id))) return
+          throw new RecordError({ reason: 'not-empty' })
         }
-        const edited = { ...existing, ...draft, name } as Envelope
-        await stash.envelopes.put(keepingLastBillSettled(snapshot, edited, today))
+        await editRow((row) => ({ ...row, currency }))
+        if (income) await apply(adding({ kind: 'income', ...income, date: today, note: '' }), today)
+        for (const draft of envelopes) await putEnvelope(draft, today)
       }),
 
     /**

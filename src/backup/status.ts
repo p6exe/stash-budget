@@ -1,7 +1,7 @@
 // How this phone's backup stands, and when home asks for one. Pure: the clock is `today`, and the
 // snooze is read from localStorage by the caller.
 import { daysBetween, localDateOf, type LocalDate } from '../budget/dates.ts'
-import type { Snapshot } from '../budget/derive.ts'
+import { hasData, type Snapshot } from '../budget/derive.ts'
 import type { Timestamp } from '../budget/model.ts'
 
 export type BackupStatus =
@@ -14,11 +14,6 @@ export function backupStatus({ marks = {} }: Pick<Snapshot, 'marks'>): BackupSta
   const { lastBackupAt, changedAt } = marks
   if (lastBackupAt === undefined) return { kind: 'never' }
   return { kind: changedAt !== undefined && changedAt > lastBackupAt ? 'changed' : 'current', at: lastBackupAt }
-}
-
-/** A budget with anything at all in it, which is worth a backup. */
-export function hasData({ envelopes, movements, reminders = [] }: Snapshot): boolean {
-  return envelopes.length + movements.length + reminders.length > 0
 }
 
 /** How old a backup has to be, with saves after it, before home asks for another. */

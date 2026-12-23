@@ -1,9 +1,9 @@
 // Home's "add stash to your home screen": in an iPhone's Safari, the steps and what installing means
 // for the data in this tab; where the browser offers its own install, that button. Nowhere else.
 import { useId } from 'react'
-import { hasData } from '../backup/status.ts'
 import { useBackUp } from '../backup/useBackUp.ts'
 import { addDays } from '../budget/dates.ts'
+import { hasData } from '../budget/derive.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import controls from '../shell/controls.module.css'
 import { INSTALL_SNOOZE, snooze, useSnoozedUntil } from '../shell/snooze.ts'

@@ -25,8 +25,10 @@ import {
   type Movement,
   type MovementDraft,
   type Rejection,
+  type Reminder,
   type ReminderDraft,
   type ReminderId,
+  type SetUp,
   type Timestamp,
 } from './model.ts'
 
@@ -362,6 +364,60 @@ describe('saveEnvelope', () => {
     await withEnvelopes()
     expect(await rejection(store.saveEnvelope({ ...groceries, id: newEnvelopeId(), name: '   ' }, TODAY))).toEqual({ reason: 'blank-name' })
     expect(await rejection(store.saveEnvelope({ ...rent, id: groceries.id }, TODAY))).toEqual({ reason: 'kind-change' })
+  })
+})
+
+describe('setUp', () => {
+  const phone: EnvelopeDraft = { id: newEnvelopeId(), kind: 'fixed', name: 'phone bill', emoji: '📱', bill: $(1250), dueDay: 18 }
+  const setup: SetUp = { currency: 'GBP', income: { id: newMovementId(), amount: $(50000) }, envelopes: [groceries, rent, phone, fund] }
+  const empty = { settings: DEFAULT_SETTINGS, envelopes: [], movements: [], reminders: [], marks: {} }
+
+  it('writes the currency, one income dated today and the envelopes in order, once however often it runs', async () => {
+    await Promise.all([store.setUp(setup, TODAY), store.setUp(setup, TODAY)])
+    await store.setUp(setup, TODAY)
+    const { settings, envelopes, movements } = await store.load()
+    expect(settings).toEqual({ ...DEFAULT_SETTINGS, currency: 'GBP' })
+    expect(movements).toEqual([{ kind: 'income', id: setup.income!.id, amount: 50000, date: TODAY, note: '', recordedAt: NOW }])
+    const names = (kind: string) => envelopes.filter((e) => e.kind === kind).sort((a, b) => a.order - b.order).map((e) => e.name)
+    expect([names('variable'), names('fixed'), names('savings')]).toEqual([['groceries'], ['rent', 'phone bill'], ['emergency fund']])
+    expect(envelopes.every((e) => e.createdOn === TODAY && !e.archived)).toBe(true)
+  })
+
+  it('takes money alone, envelopes alone, or neither', async () => {
+    await store.setUp({ currency: 'EUR', income: null, envelopes: [] }, TODAY)
+    expect(await store.load()).toMatchObject({ settings: { currency: 'EUR' }, envelopes: [], movements: [] })
+    await store.setUp({ currency: 'USD', income: null, envelopes: [rent] }, TODAY)
+    expect(await store.load()).toMatchObject({ settings: { currency: 'USD' }, envelopes: [{ name: 'rent' }], movements: [] })
+    await store.deleteEverything()
+    await store.setUp({ ...setup, envelopes: [] }, TODAY)
+    expect(await store.load()).toMatchObject({ settings: { currency: 'GBP' }, envelopes: [], movements: [{ amount: 50000 }] })
+  })
+
+  it.each([
+    ['an envelope', () => store.saveEnvelope(rent, TODAY)],
+    ['an archived envelope', async () => {
+      await store.saveEnvelope(rent, TODAY)
+      await store.archiveEnvelope(rent.id, TODAY, newMovementId())
+    }],
+    ['money', () => record(TODAY, income(100))],
+    ['a reminder', () => store.restoreReminder({ id: newReminderId() } as Reminder)],
+  ])('is refused whole when there is %s already', async (_, first) => {
+    await first()
+    const before = await store.load()
+    expect(await rejection(store.setUp({ ...setup, envelopes: [groceries] }, TODAY))).toEqual({ reason: 'not-empty' })
+    expect(await store.load()).toEqual(before)
+  })
+
+  it('lets one of two tabs set up', async () => {
+    const other = { ...setup, income: { id: newMovementId(), amount: $(100) }, envelopes: [] }
+    const results = await Promise.allSettled([store.setUp(setup, TODAY), store.setUp(other, TODAY)])
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected'])
+    expect((await store.load()).movements).toMatchObject([{ amount: 50000 }])
+  })
+
+  it('writes nothing, the currency included, when one envelope is refused', async () => {
+    expect(await rejection(store.setUp({ ...setup, envelopes: [groceries, { ...rent, name: ' ' }] }, TODAY))).toEqual({ reason: 'blank-name' })
+    expect(await store.load()).toEqual(empty)
   })
 })
 

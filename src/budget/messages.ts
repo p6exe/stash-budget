@@ -34,6 +34,8 @@ export function rejectionMessage(rejection: Rejection, budget: Context): string 
       return rejection.gone ? 'this is gone. it was deleted in another tab' : 'this changed in another tab'
     case 'future-date':
       return "moves and stuffing can't be dated ahead. pick today or earlier"
+    case 'not-empty':
+      return "there is a budget here already, from another tab. nothing was added to it. close this to see it"
     case 'blank-title':
       return 'say what it is'
     case 'amount-without-envelope':

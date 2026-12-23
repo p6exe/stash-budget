@@ -45,6 +45,11 @@ export type Snapshot = {
   readonly marks?: BackupMarks
 }
 
+/** Whether there is anything at all in it: something worth a backup, and past first-time setup. */
+export function hasData({ envelopes, movements, reminders = [] }: Snapshot): boolean {
+  return envelopes.length + movements.length + reminders.length > 0
+}
+
 /** The budget as of `today`. Immutable; rebuilt when the data or the day changes. */
 export type Budget = {
   readonly today: LocalDate

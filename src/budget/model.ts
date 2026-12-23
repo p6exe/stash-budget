@@ -322,6 +322,17 @@ export function withRollover(rollover: readonly RolloverChange[], on: boolean, t
   return rolloverInto(kept, from) === on ? kept : [...kept, { from, on }]
 }
 
+// ---- first-time setup -----------------------------------------------------------------
+
+/** What setup writes into an empty budget, in one go. The ids are made when its sheet opens, so saving twice writes once. */
+export type SetUp = {
+  readonly currency: Currency
+  /** Dated the day it is saved. null when no money was typed. */
+  readonly income: { readonly id: MovementId; readonly amount: Amount } | null
+  /** In the order they are to stand in. */
+  readonly envelopes: readonly EnvelopeDraft[]
+}
+
 // ---- the write boundary ---------------------------------------------------------------
 // Types already rule out negative amounts and fields of the wrong kind. These checks cover what
 // types cannot: references to other rows, dates against today, and free text.
@@ -337,6 +348,8 @@ export type Rejection =
   | { readonly reason: 'not-enough'; readonly from: Pot; readonly has: Cents; readonly asked: Cents }
   /** The rows a change started from are no longer what is stored. `gone` when none are left. */
   | { readonly reason: 'changed-elsewhere'; readonly gone: boolean }
+  /** Setup is only for a budget with nothing in it. */
+  | { readonly reason: 'not-empty' }
   | { readonly reason: 'blank-name' }
   | { readonly reason: 'kind-change' }
   | { readonly reason: 'not-a-bill'; readonly id: EnvelopeId }
