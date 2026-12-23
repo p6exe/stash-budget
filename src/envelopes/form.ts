@@ -43,7 +43,7 @@ export type FormResult =
   /** `first` is the first bad field in the form's order, to focus. */
   | { readonly ok: false; readonly errors: FieldErrors; readonly first: FieldName }
 
-type Read<T> = { readonly value: T } | { readonly error: string }
+export type Read<T> = { readonly value: T } | { readonly error: string }
 
 const NOT_MONEY = "that doesn't look like an amount"
 const TOO_BIG = "that's more than stash can hold"
@@ -55,7 +55,8 @@ function amount(text: string, missing: string, locale?: string): Read<Amount> {
   return value ? { value } : { error: missing }
 }
 
-function optionalAmount(text: string, locale?: string): Read<Amount | null> {
+/** Blank and zero are no amount, which is fine. */
+export function optionalAmount(text: string, locale?: string): Read<Amount | null> {
   const read = parseMoneyInput(text, locale)
   if (!read.ok) return read.problem === 'blank' ? { value: null } : { error: read.problem === 'too-big' ? TOO_BIG : NOT_MONEY }
   return { value: toAmount(read.cents) }

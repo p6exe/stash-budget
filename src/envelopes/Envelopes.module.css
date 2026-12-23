@@ -26,6 +26,10 @@
   line-height: 1.45;
 }
 
+.introBody + button {
+  margin-block-start: 16px;
+}
+
 /* ---- group ------------------------------------------------------------------------- */
 
 .group {

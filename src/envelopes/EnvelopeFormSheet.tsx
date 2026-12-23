@@ -1,9 +1,8 @@
 // The one envelope form, for creating and editing. The kind comes from where it was opened and
 // never shows as a field. Nothing is checked while typing; save checks every field, marks each
 // bad one and moves focus to the first.
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { addDays } from '../budget/dates.ts'
 import { currencySymbol } from '../budget/money.ts'
 import { newEnvelopeId, type Envelope, type EnvelopeKind } from '../budget/model.ts'
 import { store } from '../budget/store.ts'
@@ -14,9 +13,9 @@ import controls from '../shell/controls.module.css'
 import { SaveButton } from '../shell/SaveButton.tsx'
 import { SheetDialog } from '../shell/SheetDialog.tsx'
 import type { SheetProps } from '../shell/sheets.ts'
-import { KIND_FIELDS, NAME_MAX, readForm, valuesOf, type FieldErrors, type FieldName, type FormValues, type KindField } from './form.ts'
+import { Field, KindFields } from './Fields.tsx'
+import { NAME_MAX, readForm, valuesOf, type FieldErrors, type FieldName, type FormValues } from './form.ts'
 import { EMOJI_CHOICES, KIND_COPY, tileId, type EnvelopeSeed } from './kinds.ts'
-import { ordinal } from './present.ts'
 import styles from './Sheets.module.css'
 
 export function EnvelopeFormSheet({ sheet, back, close }: SheetProps<'envelope-form'>) {
@@ -111,85 +110,9 @@ function EnvelopeForm({ kind, from, leave }: { kind: EnvelopeKind; from: Envelop
         {picking && <EmojiPicker id={`${formId}-emoji-picker`} otherId={`${formId}-other-emoji`} value={values.emoji} error={errors.emoji} onChange={set('emoji')} />}
         {errors.emoji && !picking && <p className={styles.error}>{errors.emoji}</p>}
 
-        {KIND_FIELDS[kind].map((name) => (
-          <Field key={name} id={fieldId(name)} label={FIELD_LABELS[name]} hint={hintFor(name, values)} error={errors[name]}>
-            {(props) => <KindControl name={name} control={props} value={values[name]} onChange={set(name)} />}
-          </Field>
-        ))}
+        <KindFields kind={kind} values={values} errors={errors} idOf={fieldId} symbol={currencySymbol(budget.settings.currency)} onChange={set} />
       </form>
     </SheetDialog>
-  )
-}
-
-type ControlProps = { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }
-
-function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: (props: ControlProps) => ReactNode }) {
-  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
-  return (
-    <div className={styles.field}>
-      <label className={styles.label} htmlFor={id}>
-        {label}
-      </label>
-      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': described || undefined })}
-      {hint && (
-        <p id={`${id}-hint`} className={controls.hint}>
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={`${id}-error`} className={styles.error}>
-          {error}
-        </p>
-      )}
-    </div>
-  )
-}
-
-const FIELD_LABELS: { readonly [F in KindField]: string } = {
-  target: 'monthly target',
-  bill: 'bill amount',
-  dueDay: 'due on the',
-  goal: 'goal amount',
-  goalDate: 'save it by',
-}
-
-function hintFor(name: KindField, values: FormValues): string | undefined {
-  if (name === 'target') return 'optional. what you plan to put in each month'
-  if (name === 'dueDay' && Number(values.dueDay) > 28) return "in shorter months it's the last day"
-  return undefined
-}
-
-function KindControl({ name, control, value, onChange }: { name: KindField; control: ControlProps; value: string; onChange: (v: string) => void }) {
-  const budget = useBudget()
-  switch (name) {
-    case 'target':
-    case 'bill':
-    case 'goal':
-      return <MoneyInput {...control} symbol={currencySymbol(budget.settings.currency)} value={value} onChange={onChange} />
-    case 'dueDay':
-      return (
-        <select {...control} className={controls.input} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">pick a day</option>
-          {Array.from({ length: 31 }, (_, i) => (
-            <option key={i} value={String(i + 1)}>
-              {ordinal(i + 1)}
-            </option>
-          ))}
-        </select>
-      )
-    case 'goalDate':
-      return <input {...control} type="date" className={controls.input} min={addDays(budget.today, 1)} value={value} onChange={(e) => onChange(e.target.value)} />
-  }
-}
-
-function MoneyInput({ symbol, value, onChange, ...props }: ControlProps & { symbol: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <div className={`${controls.money} ${styles.money}`}>
-      <span className={styles.symbol} aria-hidden="true">
-        {symbol}
-      </span>
-      <input {...props} className={styles.moneyInput} inputMode="decimal" autoComplete="off" enterKeyHint="done" value={value} onChange={(e) => onChange(e.target.value)} />
-    </div>
   )
 }
 

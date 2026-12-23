@@ -16,6 +16,7 @@ import { RestoreSheet } from './backup/RestoreSheet.tsx'
 import { ReminderFormSheet } from './reminders/ReminderFormSheet.tsx'
 import { RemindersSheet } from './reminders/RemindersSheet.tsx'
 import { SettingsSheet } from './settings/SettingsSheet.tsx'
+import { SetupSheet } from './setup/SetupSheet.tsx'
 import { MoreIcon } from './shell/icons.tsx'
 import { SheetProvider } from './shell/SheetProvider.tsx'
 import { useSheets, type SheetRegistry } from './shell/sheets.ts'
@@ -38,6 +39,7 @@ const SHEETS: SheetRegistry = {
   reminders: RemindersSheet,
   'reminder-form': ReminderFormSheet,
   restore: RestoreSheet,
+  setup: SetupSheet,
   'delete-everything': DeleteSheet,
 }
 

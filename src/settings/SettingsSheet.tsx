@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react'
 import type { Weekday } from '../budget/dates.ts'
-import { CURRENCIES, type Currency } from '../budget/money.ts'
 import { store } from '../budget/store.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import controls from '../shell/controls.module.css'
@@ -8,12 +7,13 @@ import { SheetDialog } from '../shell/SheetDialog.tsx'
 import { useSheets } from '../shell/sheets.ts'
 import { AppearanceSettings, Segments } from './AppearanceSettings.tsx'
 import { AboutSettings } from './AboutSettings.tsx'
+import { CurrencySelect } from './CurrencySelect.tsx'
 import { DataSettings } from './DataSettings.tsx'
 import { ReminderSettings } from './ReminderSettings.tsx'
 import { readRollover } from './rollover.ts'
 import styles from './Settings.module.css'
 import { useSettingSave } from './useSettingSave.ts'
-import { CURRENCY_HINT, currencyName, weekdayName } from './words.ts'
+import { CURRENCY_HINT, weekdayName } from './words.ts'
 
 const ARRANGE_FROM_SETTINGS_ID = 'settings-arrange'
 const WEEK_STARTS: readonly Weekday[] = [0, 1]
@@ -78,17 +78,7 @@ function CurrencySetting() {
   const hintId = useId()
   return (
     <div className={styles.field}>
-      {/* The label holds the select, so the word and the field are one target. */}
-      <label className={styles.labelled}>
-        <span className={styles.label}>currency</span>
-        <select className={controls.input} value={shown} aria-describedby={hintId} onChange={(e) => void change(e.target.value as Currency)}>
-          {CURRENCIES.map((currency) => (
-            <option key={currency} value={currency}>
-              {currencyName(currency)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <CurrencySelect value={shown} aria-describedby={hintId} onChange={(currency) => void change(currency)} />
       <p id={hintId} className={controls.hint}>
         {CURRENCY_HINT}
       </p>

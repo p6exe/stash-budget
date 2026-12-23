@@ -1,7 +1,8 @@
 import { useId } from 'react'
-import type { EnvelopeGroup } from '../budget/derive.ts'
+import { hasData, type EnvelopeGroup } from '../budget/derive.ts'
 import { useBudget } from '../budget/useBudget.ts'
 import { AddTile, EnvelopeTile, GhostTile } from './EnvelopeTile.tsx'
+import controls from '../shell/controls.module.css'
 import { useSheets } from '../shell/sheets.ts'
 import { NeedsYou } from '../reminders/NeedsYou.tsx'
 import { BudgetCard } from '../stuffing/BudgetCard.tsx'
@@ -25,6 +26,11 @@ export function EnvelopesScreen() {
         <div className={styles.intro}>
           <h2 className={styles.introTitle}>no envelopes yet</h2>
           <p className={styles.introBody}>envelopes give every dollar a job. tap a starter below, or make your own.</p>
+          {!hasData(budget.snapshot) && (
+            <button type="button" className={controls.primary} aria-haspopup="dialog" onClick={() => open({ kind: 'setup' })}>
+              set up my budget
+            </button>
+          )}
         </div>
       )}
       {budget.groups.map((group) => (

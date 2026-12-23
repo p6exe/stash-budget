@@ -9,6 +9,7 @@ import type { EntryStart } from '../entry/form.ts'
 import type { FormStart } from '../envelopes/form.ts'
 import type { ListPlace } from '../history/rows.ts'
 import type { ReminderStart } from '../reminders/form.ts'
+import type { SetupValues } from '../setup/form.ts'
 
 export type Sheet =
   /** The one entry form: a new expense, move or income, or an old one to edit or delete. */
@@ -30,6 +31,8 @@ export type Sheet =
   | { readonly kind: 'reminder-form'; readonly start: ReminderStart }
   /** What a chosen backup file holds, and replacing everything with it. */
   | { readonly kind: 'restore'; readonly file: BackupFile }
+  /** First-time setup, for an empty budget: money, envelopes, then one save. */
+  | { readonly kind: 'setup' }
   /** The confirm before every envelope, entry and reminder goes. */
   | { readonly kind: 'delete-everything' }
 
@@ -62,6 +65,8 @@ type Memory = {
   readonly focusId?: string
   /** How far a list in it was opened with "show earlier". */
   readonly shown?: number
+  /** What setup had typed when a backup file covered it. */
+  readonly setup?: SetupValues
 }
 
 /** The sheet this is rendered in. null on the page. */
