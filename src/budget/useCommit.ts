@@ -1,7 +1,7 @@
 // useSave for money rows: the same press, beat and words, plus remembering what undo needs, and
-// celebrating a savings goal the save reached. Taking a save back celebrates nothing.
+// celebrating a goal it reached or a month it finished stuffing. Taking a save back celebrates nothing.
 import { use, useState } from 'react'
-import { CelebrateContext, goalsReached, reachedWords } from '../celebrate/goals.ts'
+import { CelebrateContext, celebrationFor } from '../celebrate/goals.ts'
 import { undoing, type Change, type Receipt, type Timestamp } from './model.ts'
 import { store } from './store.ts'
 import { CorrectionContext, undoableOf } from './undo.ts'
@@ -34,8 +34,8 @@ export function useCommit(beat?: number): Commit {
       const receipt = await write()
       if (!receipt) return
       hold(receipt.was.length > 0 ? { receipt, at: Date.now() as Timestamp } : null)
-      const reached = goalsReached(budget, receipt)
-      if (reached.length > 0) celebrate(reachedWords(reached, budget))
+      const words = celebrationFor(budget, receipt)
+      if (words) celebrate(words)
     })
   const commit: Commit['commit'] = (change) => record(() => store.change(change, budget.today))
 
