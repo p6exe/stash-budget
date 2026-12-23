@@ -187,7 +187,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await shot('arrange')
   await sheet.getByRole('button', { name: 'close' }).click()
   await sheet.waitFor({ state: 'detached' })
-  check((await names('variable envelopes')).join() === 'groceries,fun money,eating out,credit card', 'eating out now comes before credit card')
+  await until(async () => (await names('variable envelopes')).join() === 'groceries,fun money,eating out,credit card', 'eating out now comes before credit card')
 
   // Archive: no confirm; the tile goes and focus lands on arrange, which counts it.
   await tile('fun money').click()
@@ -210,8 +210,8 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await shot('brought-back')
   await sheet.getByRole('button', { name: 'close' }).click()
   await sheet.waitFor({ state: 'detached' })
+  await until(async () => (await names('variable envelopes')).join() === 'groceries,eating out,credit card,fun money', 'fun money is back, last in its group')
   const before = { variable: await names('variable envelopes'), fixed: await names('fixed envelopes') }
-  check(before.variable.join() === 'groceries,eating out,credit card,fun money', 'fun money is back, last in its group')
   check(await page.getByRole('button', { name: 'arrange envelopes', exact: true }).isVisible(), 'no archived count once it is back')
 
   // Saved: a reload shows the same envelopes in the same order.

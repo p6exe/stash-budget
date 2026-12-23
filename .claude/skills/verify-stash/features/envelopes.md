@@ -52,3 +52,4 @@ Preconditions:
 - Tile names include the amount and status, so match tiles with a `^name,` pattern and other buttons with `exact: true` (`edit` also matches `credit card, …`).
 - Starter tiles show only while their group is empty; after the first groceries, eating out and fun money come from `new envelope`.
 - Set the clock before `page.goto`, and reload after changing it: the app reads today's date when the budget loads.
+- After a move or a bring back, the arrange sheet says so about 30ms before the lists follow, and up to 215ms on a busy machine: the words come when the save lands, the lists when the database tells the page. Wait for the lists with `until`. Reading them once failed one run in Phase 11. 630 bring backs measured in the page all arrived, so home is late, never stale.
