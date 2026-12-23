@@ -89,8 +89,13 @@ export function driveApp({ page, until }, start) {
       return sums && cents(ready) + groups.reduce((t, g) => t + cents(g.total), 0) === cents(dollars)
     }, `ready and the group totals add up to ${dollars}, and each total is the sum of its tiles`)
 
+  /** Until whatever was opening is where it stays, for a journey that measures places. */
+  const atRest = () => page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)))
+
   /** Two taps on one spot, as far apart as a quick finger's. The second lands on whatever is there by then. */
   const doubleTap = async (target, gap = 180) => {
+    await target.waitFor()
+    await atRest()
     const box = await target.boundingBox()
     const spot = [box.x + box.width / 2, box.y + box.height / 2]
     await page.mouse.click(...spot)
@@ -159,5 +164,5 @@ export function driveApp({ page, until }, start) {
   const readyIs = (amount) => until(async () => (await ui.ready()) === `ready to stuff ${amount}`, `ready to stuff is ${amount}`)
   const tileIs = (name, label) => until(async () => (await ui.label(name)) === label, `tile "${label}"`)
 
-  return { ...ui, on, tick, goTo, doubleTap, makeEnvelope, addIncome, spend, move, stuff, shown, addsUp, tabTo, closed, readyIs, tileIs }
+  return { ...ui, on, tick, goTo, atRest, doubleTap, makeEnvelope, addIncome, spend, move, stuff, shown, addsUp, tabTo, closed, readyIs, tileIs }
 }

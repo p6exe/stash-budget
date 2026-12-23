@@ -48,6 +48,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
   })
   check((await typed()) === '$12.50', 'pasted money replaces the amount')
+  await app.atRest()
   const backspace = await button('delete last digit', addSheet).boundingBox()
   await page.mouse.move(backspace.x + 20, backspace.y + 20)
   await page.mouse.down()
@@ -61,6 +62,7 @@ export default async function ({ page, context, url, shot, aria, check, until, l
   await shot('add-today')
 
   // A real double tap on add, right where the + of the tab bar is behind the sheet.
+  await app.atRest()
   const plus = await page.locator('nav').getByRole('button', { name: 'add', exact: true, includeHidden: true }).boundingBox()
   const add = await save().boundingBox()
   const spot = { x: plus.x + plus.width / 2, y: Math.min(plus.y + plus.height - 4, add.y + add.height / 2) }

@@ -100,6 +100,7 @@ export default async function ({ page, url, shot, aria, check, until }) {
         .join(' '),
     )
   const overflow = () => top.evaluate((d) => [...d.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5).length + (d.scrollWidth > d.clientWidth ? 1 : 0))
+  await app.atRest()
   const still = await places()
   for (const key of ['5', '9', '00', '00', '00', '0']) {
     await app.press(top, key)
@@ -199,6 +200,7 @@ export default async function ({ page, url, shot, aria, check, until }) {
   await page.reload() // WebKit here keeps the old 100dvh until the page loads again
   await page.addStyleTag({ content: ':root{--safe-top:59px;--safe-bottom:34px}' })
   await plus.click()
+  await app.atRest()
   const box = await main().boundingBox()
   check(box.y + box.height <= page.viewportSize().height - 34, 'the button is clear of the home bar')
   const pad = await top.getByRole('group', { name: /keypad/ }).boundingBox()
